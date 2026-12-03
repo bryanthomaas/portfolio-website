@@ -20,6 +20,8 @@ export type ProjectVisualConfig =
       type: 'image';
       imageUrl: string;
       imageAlt?: string;
+      fit?: 'cover' | 'contain';
+      backdropColor?: string;
       gallery?: { url: string; alt: string; label: string }[];
     }
   | {
@@ -272,6 +274,87 @@ export const PROJECTS: ProjectItem[] = [
           {
             lead: 'Biometric Login & Sandbox:',
             text: ' Uses Face ID / Touch ID via expo-local-authentication, Argon2id password hashing, JWT sessions, and an offline sandbox seeded with 18 months of sample data.'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'spike-hub',
+    code: 'Backend & Systems Bot',
+    domainTag: 'TypeScript 5.8 · discord.js v14 · PostgreSQL 16 · Prisma',
+    categories: ['fullstack', 'frontend-3d'],
+    title: 'Spike Hub',
+    subtitle: '10-Man Valorant Lobby Orchestrator, 5v5 Balancer & Stats Bot',
+    repo: 'https://github.com/bryanthomaas/spike-hub',
+    visual: {
+      type: 'image',
+      imageUrl: '/images/spike-hub-banner.svg',
+      imageAlt: 'Spike Hub — Discord bot for 10-man Valorant lobbies, role-aware 5v5 balancing, map vetoes, and live stats',
+      fit: 'contain',
+      backdropColor: '#0D1117',
+      gallery: [
+        {
+          url: '/images/spike-hub-banner.svg',
+          alt: 'Spike Hub — Discord bot for 10-man Valorant lobbies, role-aware 5v5 balancing, map vetoes, and live stats',
+          label: 'Overview'
+        },
+        {
+          url: '/images/spike-hub-screens.svg',
+          alt: 'Spike Hub — Discord embed previews showing a synced custom match MVP and player profile with per-map win rates',
+          label: 'Discord Embeds'
+        }
+      ]
+    },
+    description:
+      'Discord bot for running 10-man Valorant custom lobbies and pulling competitive or custom match stats via the HenrikDev API. Every lobby runs on a single updating Discord message from queue signup through atomic Elo settlement.',
+    bullets: [
+      'Drives the full lobby state machine on one updating message (OPEN → READY_CHECK → MAP_VETO → SIDE_SELECT → IN_PROGRESS → COMPLETED) with 60s ready checks, 30s captain auto-bans across 7 maps, optional auto-created voice channels, and /sync custom match MVP imports.',
+      'Replaces greedy drafting with an exhaustive C(9, 4) = 126 role-aware 5v5 solver (<1ms) minimizing average Elo diff plus role-overlap penalties (+60 duplicate one-trick, +45 missing core role, +20 flexible duplicate) and settles ratings atomically inside a Prisma transaction.',
+      'Built with TypeScript 5.8 (strict + noUncheckedIndexedAccess), discord.js v14, PostgreSQL 16, Prisma ORM, Zod-validated LRU caching, multi-stage Docker Compose, a /health readiness endpoint, and GitHub Actions CI running 27 Vitest tests across 5 suites.'
+    ],
+    tags: [
+      'TypeScript 5.8',
+      'discord.js v14',
+      'PostgreSQL 16',
+      'Prisma ORM',
+      'Zod',
+      'Vitest',
+      'Docker',
+      'GitHub Actions'
+    ],
+    specSections: [
+      {
+        heading: 'Role-Aware 5v5 Balancing & Lobby State Machine',
+        items: [
+          {
+            lead: '126-Split Combinatorial Solver:',
+            text: ' Evaluates all C(9, 4) = 126 unique 5v5 splits in under 1ms, minimizing abs(avgEloA - avgEloB) + rolePenalty(teamA) + rolePenalty(teamB) so duplicate one-tricks and missing core roles are avoided without lopsided lobbies.'
+          },
+          {
+            lead: 'Map Veto & AFK Watchdog:',
+            text: ' Runs alternating captain bans across the 7-map pool into VCT-style Attack/Defense side selection, with 60s ready-check timeouts, 30s auto-bans, and automatic timer cleanup on cancellation or shutdown.'
+          },
+          {
+            lead: 'Atomic Elo & Seasonal Compression:',
+            text: ' Seeds new players from Valorant rank (600–1800 Elo), settles K=32 match deltas inside a single prisma.$transaction guarding against double-scoring, and archives seasonal standings with soft Elo compression toward 1000.'
+          }
+        ]
+      },
+      {
+        heading: 'Architecture, Caching & CI Verification',
+        items: [
+          {
+            lead: 'Pure Domain Layer:',
+            text: ' Isolates Elo math, 5v5 balancing, map veto, and per-map win-rate aggregation in src/domain/ with zero discord.js or Prisma imports so tests run locally with no database or gateway mocks.'
+          },
+          {
+            lead: 'Zod + In-Memory LRU Client:',
+            text: ' Parses HenrikDev Valorant API responses with Zod and caches up to 500 case-insensitive Riot ID lookups (5m MMR, 15m account/matches, 1m custom sync) with typed error handling for 404/429/401/5xx.'
+          },
+          {
+            lead: 'Docker, Health Check & Vitest CI:',
+            text: ' Ships multi-stage Docker Compose with GET /health verifying both Discord gateway and live PostgreSQL SELECT 1 readiness, backed by GitHub Actions CI running typecheck, build, and 27 Vitest unit tests.'
           }
         ]
       }

@@ -47,13 +47,18 @@ export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project
     const current = slides ? slides[activeSlide] ?? slides[0] : null;
     const src = current ? current.url : visual.imageUrl;
     const alt = current ? current.alt : visual.imageAlt || `${project.title} preview`;
+    const isContain = visual.fit === 'contain';
 
     return (
-      <div className="project-visual" ref={containerRef}>
+      <div
+        className="project-visual"
+        ref={containerRef}
+        style={visual.backdropColor ? { backgroundColor: visual.backdropColor } : undefined}
+      >
         <img
           src={src}
           alt={alt}
-          className="project-img"
+          className={`project-img ${isContain ? 'project-img-contain' : ''}`.trim()}
           width="600"
           height="338"
           loading="lazy"

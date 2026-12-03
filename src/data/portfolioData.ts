@@ -57,7 +57,7 @@ export const SKILLS: SkillItem[] = [
     name: 'TypeScript',
     categoryLabel: 'Language',
     group: 'languages',
-    context: 'End-to-end types across AlgoVision 2.0 and the Vault Ledger monorepo.',
+    context: 'End-to-end types across AlgoVision 2.0, Spike Hub, and the Vault Ledger monorepo.',
     heatLevel: 5
   },
   {
@@ -194,10 +194,10 @@ export const SKILLS: SkillItem[] = [
   },
   {
     badge: 'PG',
-    name: 'PostgreSQL 16 & Drizzle',
+    name: 'PostgreSQL 16, Drizzle & Prisma',
     categoryLabel: 'Database & ORM',
     group: 'backend',
-    context: 'Double-entry accounting tables, integer-cent storage, and type-safe queries.',
+    context: 'Double-entry ledger tables, atomic Prisma transactions, and type-safe SQL queries.',
     heatLevel: 5
   },
   {
@@ -476,11 +476,11 @@ export const RESUME_DATA = {
     {
       label: 'Backend & APIs:',
       value:
-        ' Fastify 5, FastAPI, Node.js, Asyncio, Pydantic v2, REST APIs, OpenAPI, Server-Sent Events (SSE), Monorepos'
+        ' Fastify 5, FastAPI, Node.js, discord.js v14, Asyncio, Pydantic v2, Zod, Vitest, REST APIs, OpenAPI, Server-Sent Events (SSE), Monorepos'
     },
     {
       label: 'Data & Storage:',
-      value: ' PostgreSQL 16, Drizzle ORM, Firebase (Firestore, Auth)'
+      value: ' PostgreSQL 16, Prisma ORM, Drizzle ORM, Firebase (Firestore, Auth)'
     },
     {
       label: 'AI & Systems:',
