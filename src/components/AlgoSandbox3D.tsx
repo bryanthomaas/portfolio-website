@@ -1,143 +1,41 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-
-const ROWS = 9;
-const COLS = 13;
-const START = { r: 4, c: 1 };
-const TARGET = { r: 4, c: 11 };
-
-export type TerrainType = 'empty' | 'wall' | 'swamp' | 'mountain';
-export type AlgoMode = 'astar' | 'dijkstra' | 'bfs' | 'greedy';
-
-const TERRAIN_WEIGHTS: Record<TerrainType, number> = {
-  empty: 1,
-  swamp: 5,
-  mountain: 10,
-  wall: Infinity
-};
-
-const key = (r: number, c: number) => `${r},${c}`;
-
-function createDefaultTerrain(): Map<string, TerrainType> {
-  const m = new Map<string, TerrainType>();
-  ['2,5', '3,5', '5,5', '6,5'].forEach((k) => m.set(k, 'wall'));
-  ['4,5', '4,6', '3,6', '5,6'].forEach((k) => m.set(k, 'mountain'));
-  ['1,5', '1,6', '7,5', '7,6'].forEach((k) => m.set(k, 'swamp'));
-  ['2,9', '3,9', '4,8', '5,9', '6,9'].forEach((k) => m.set(k, 'wall'));
-  ['4,9'].forEach((k) => m.set(k, 'swamp'));
-  return m;
-}
-
-interface SolveResult {
-  visitedOrder: string[];
-  finalPath: string[];
-  pathCost: number;
-  found: boolean;
-}
-
-function solveGraph(terrain: Map<string, TerrainType>, mode: AlgoMode): SolveResult {
-  const startKey = key(START.r, START.c);
-  const targetKey = key(TARGET.r, TARGET.c);
-  const heuristic = (r: number, c: number) => Math.abs(r - TARGET.r) + Math.abs(c - TARGET.c);
-
-  const openSet: { r: number; c: number; g: number; f: number }[] = [
-    {
-      r: START.r,
-      c: START.c,
-      g: 0,
-      f: mode === 'astar' || mode === 'greedy' ? heuristic(START.r, START.c) : 0
-    }
-  ];
-
-  const cameFrom = new Map<string, { r: number; c: number }>();
-  const gScore = new Map<string, number>([[startKey, 0]]);
-  const closedSet = new Set<string>();
-  const visitedOrder: string[] = [];
-
-  let found = false;
-
-  while (openSet.length > 0) {
-    if (mode !== 'bfs') {
-      openSet.sort((a, b) => a.f - b.f);
-    }
-    const current = openSet.shift()!;
-    const currKey = key(current.r, current.c);
-
-    if (closedSet.has(currKey)) continue;
-    closedSet.add(currKey);
-
-    if (currKey !== startKey && currKey !== targetKey) {
-      visitedOrder.push(currKey);
-    }
-
-    if (currKey === targetKey) {
-      found = true;
-      break;
-    }
-
-    const dirs = [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1]
-    ];
-
-    for (const [dr, dc] of dirs) {
-      const nr = current.r + dr;
-      const nc = current.c + dc;
-      const nKey = key(nr, nc);
-
-      if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) continue;
-      const tType = terrain.get(nKey) ?? 'empty';
-      if (tType === 'wall' || closedSet.has(nKey)) continue;
-
-      const stepCost = mode === 'bfs' ? 1 : TERRAIN_WEIGHTS[tType];
-      const tentativeG = (gScore.get(currKey) ?? 0) + stepCost;
-      const currentNeighborG = gScore.get(nKey) ?? Infinity;
-
-      if (tentativeG < currentNeighborG) {
-        cameFrom.set(nKey, { r: current.r, c: current.c });
-        gScore.set(nKey, tentativeG);
-        const h = heuristic(nr, nc);
-        const fScore =
-          mode === 'dijkstra' || mode === 'bfs'
-            ? tentativeG
-            : mode === 'greedy'
-              ? h
-              : tentativeG + h * 1.05;
-        openSet.push({ r: nr, c: nc, g: tentativeG, f: fScore });
-      }
-    }
-  }
-
-  const finalPath: string[] = [];
-  let truePathCost = 0;
-
-  if (found) {
-    let curr = TARGET;
-    while (!(curr.r === START.r && curr.c === START.c)) {
-      const pKey = key(curr.r, curr.c);
-      const tType = terrain.get(pKey) ?? 'empty';
-      truePathCost += TERRAIN_WEIGHTS[tType];
-      const parent = cameFrom.get(pKey);
-      if (!parent) break;
-      if (!(parent.r === START.r && parent.c === START.c)) {
-        finalPath.unshift(key(parent.r, parent.c));
-      }
-      curr = parent;
-    }
-  }
-
-  return {
-    visitedOrder,
-    finalPath,
-    pathCost: truePathCost,
-    found
-  };
-}
+import {
+  SANDBOX_COLS,
+  SANDBOX_ROWS,
+  SANDBOX_START,
+  SANDBOX_TARGET,
+  cellKey,
+  createDefaultTerrain,
+  generateWallMaze,
+  generateWeightedTerrain,
+  solveGraph,
+  type AlgoMode,
+  type TerrainType,
+} from '../lib/pathfindingEngine';
 
 export interface AlgoSandbox3DProps {
   className?: string;
 }
+
+const ALGORITHMS: readonly { readonly id: AlgoMode; readonly label: string; readonly hint: string }[] = [
+  { id: 'astar', label: 'A* (smart)', hint: 'Avoids Mountains & Swamps fast' },
+  { id: 'dijkstra', label: 'Dijkstra', hint: 'Guaranteed cheapest route' },
+  { id: 'bfs', label: 'BFS (fewest steps)', hint: 'Ignores terrain cost completely' },
+  { id: 'greedy', label: 'Greedy', hint: 'Rushes goal, can get tricked' },
+];
+
+const BRUSHES: readonly {
+  readonly id: TerrainType;
+  readonly label: string;
+  readonly chipText: string;
+  readonly chipClass: string;
+  readonly hint: string;
+}[] = [
+  { id: 'wall', label: 'Wall', chipText: '', chipClass: 'wall', hint: 'Blocks path' },
+  { id: 'mountain', label: 'Mountain (10)', chipText: '10', chipClass: 'mountain', hint: 'Heavy cost' },
+  { id: 'swamp', label: 'Swamp (5)', chipText: '5', chipClass: 'swamp', hint: 'Medium cost' },
+  { id: 'empty', label: 'Eraser', chipText: '×', chipClass: 'erase', hint: 'Reset tile' },
+];
 
 export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ className = '' }) => {
   const [algo, setAlgo] = useState<AlgoMode>('astar');
@@ -145,25 +43,19 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
   const [terrain, setTerrain] = useState<Map<string, TerrainType>>(() => createDefaultTerrain());
   const [visitedSet, setVisitedSet] = useState<Set<string>>(() => new Set());
   const [pathSet, setPathSet] = useState<Set<string>>(() => new Set());
-  const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [metrics, setMetrics] = useState<{
-    scanned: number;
-    cost: number;
-    optimalCost: number;
-    found: boolean;
-  }>({ scanned: 0, cost: 0, optimalCost: 0, found: true });
+  const [isRunning, setIsRunning] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const [metrics, setMetrics] = useState({ scanned: 0, cost: 0, optimalCost: 0, found: true });
 
-  const isDrawingRef = useRef<boolean>(false);
-  const eraseModeRef = useRef<boolean>(false);
+  const isDrawingRef = useRef(false);
+  const eraseModeRef = useRef(false);
   const timeoutsRef = useRef<number[]>([]);
 
-  // Cancel any active step-by-step animation timers
   const clearTimers = useCallback(() => {
     timeoutsRef.current.forEach((id) => window.clearTimeout(id));
     timeoutsRef.current = [];
   }, []);
 
-  // Stop mouse drag drawing when user releases mouse anywhere
   useEffect(() => {
     const onUp = () => {
       isDrawingRef.current = false;
@@ -183,7 +75,7 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
         scanned: result.visitedOrder.length,
         cost: result.pathCost,
         optimalCost: dijkstraBaseline.pathCost,
-        found: result.found
+        found: result.found,
       });
 
       if (!animate) {
@@ -198,30 +90,26 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
       setPathSet(new Set());
 
       result.visitedOrder.forEach((nKey, idx) => {
-        const tid = window.setTimeout(() => {
-          setVisitedSet((prev) => new Set(prev).add(nKey));
-        }, idx * 14);
-        timeoutsRef.current.push(tid);
+        timeoutsRef.current.push(
+          window.setTimeout(() => setVisitedSet((prev) => new Set(prev).add(nKey)), idx * 14)
+        );
       });
 
       const pathStartDelay = result.visitedOrder.length * 14 + 40;
       if (result.found) {
         result.finalPath.forEach((nKey, idx) => {
-          const tid = window.setTimeout(() => {
-            setPathSet((prev) => new Set(prev).add(nKey));
-          }, pathStartDelay + idx * 28);
-          timeoutsRef.current.push(tid);
+          timeoutsRef.current.push(
+            window.setTimeout(
+              () => setPathSet((prev) => new Set(prev).add(nKey)),
+              pathStartDelay + idx * 28
+            )
+          );
         });
-
-        const doneTid = window.setTimeout(() => {
-          setIsRunning(false);
-        }, pathStartDelay + result.finalPath.length * 28 + 30);
-        timeoutsRef.current.push(doneTid);
+        timeoutsRef.current.push(
+          window.setTimeout(() => setIsRunning(false), pathStartDelay + result.finalPath.length * 28 + 30)
+        );
       } else {
-        const doneTid = window.setTimeout(() => {
-          setIsRunning(false);
-        }, pathStartDelay + 30);
-        timeoutsRef.current.push(doneTid);
+        timeoutsRef.current.push(window.setTimeout(() => setIsRunning(false), pathStartDelay + 30));
       }
     },
     [clearTimers]
@@ -235,22 +123,20 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
 
   const applyBrushAt = useCallback(
     (r: number, c: number, isInitialClick: boolean) => {
-      if ((r === START.r && c === START.c) || (r === TARGET.r && c === TARGET.c)) return;
-      const k = key(r, c);
+      if ((r === SANDBOX_START.r && c === SANDBOX_START.c) || (r === SANDBOX_TARGET.r && c === SANDBOX_TARGET.c)) {
+        return;
+      }
+      setHasInteracted(true);
+      const k = cellKey(r, c);
       const next = new Map(terrain);
       const currentType = next.get(k) ?? 'empty';
 
       if (brush === 'empty') {
         next.delete(k);
       } else {
-        if (isInitialClick) {
-          eraseModeRef.current = currentType === brush;
-        }
-        if (eraseModeRef.current) {
-          next.delete(k);
-        } else {
-          next.set(k, brush);
-        }
+        if (isInitialClick) eraseModeRef.current = currentType === brush;
+        if (eraseModeRef.current) next.delete(k);
+        else next.set(k, brush);
       }
 
       setTerrain(next);
@@ -260,44 +146,21 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
   );
 
   const handleGenerateMaze = useCallback(() => {
-    const next = new Map<string, TerrainType>();
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if ((r === START.r && c === START.c) || (r === TARGET.r && c === TARGET.c)) continue;
-        if (Math.abs(r - START.r) + Math.abs(c - START.c) === 1) continue;
-        if (Math.abs(r - TARGET.r) + Math.abs(c - TARGET.c) === 1) continue;
-
-        if (c % 2 === 1 && r % 2 === 0 && Math.random() < 0.65) {
-          next.set(key(r, c), 'wall');
-        } else if (Math.random() < 0.22) {
-          next.set(key(r, c), 'wall');
-        }
-      }
-    }
+    setHasInteracted(true);
+    const next = generateWallMaze();
     setTerrain(next);
     executeSimulation(next, algo, true);
   }, [algo, executeSimulation]);
 
   const handleGenerateWeightedTerrain = useCallback(() => {
-    const next = new Map<string, TerrainType>();
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if ((r === START.r && c === START.c) || (r === TARGET.r && c === TARGET.c)) continue;
-        const roll = Math.random();
-        if (roll < 0.16) {
-          next.set(key(r, c), 'wall');
-        } else if (roll < 0.34) {
-          next.set(key(r, c), 'mountain');
-        } else if (roll < 0.5) {
-          next.set(key(r, c), 'swamp');
-        }
-      }
-    }
+    setHasInteracted(true);
+    const next = generateWeightedTerrain();
     setTerrain(next);
     executeSimulation(next, algo, true);
   }, [algo, executeSimulation]);
 
   const handleClear = useCallback(() => {
+    setHasInteracted(true);
     const empty = new Map<string, TerrainType>();
     setTerrain(empty);
     executeSimulation(empty, algo, true);
@@ -305,66 +168,70 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
 
   const handleAlgoChange = useCallback(
     (nextAlgo: AlgoMode) => {
+      setHasInteracted(true);
       setAlgo(nextAlgo);
       executeSimulation(terrain, nextAlgo, true);
     },
     [terrain, executeSimulation]
   );
 
+  const activeBrushMeta = BRUSHES.find((b) => b.id === brush) ?? BRUSHES[0];
   const isOptimal = useMemo(
     () => metrics.found && metrics.cost === metrics.optimalCost,
     [metrics]
   );
 
   return (
-    <div className={`caldera-sandbox iso-workbench ${className}`}>
-      {/* Header bar: Title, description & live search metrics */}
+    <div className={`iso-workbench ${className}`}>
       <div className="iso-header-bar">
         <div className="iso-title-row">
           <div className="iso-title-group">
             <h3 className="iso-title">3D Pathfinding Sandbox</h3>
             <p className="iso-instructions">
-              Interactive preview of my AlgoVision 2.0 Pathfinder studio. Click or drag to draw walls and terrain, then compare how{' '}
-              <strong>A*</strong> routes around high-cost Mountains (cost 10) and Swamps (cost 5) while <strong>BFS</strong> ignores terrain costs completely.
+              <strong>Try it yourself:</strong> click or drag across the grid to draw obstacles, then switch between{' '}
+              <strong>A*</strong> and <strong>BFS</strong> to watch how the route reacts.
             </p>
           </div>
-        </div>
 
-        <div className="iso-telemetry-bar">
           <div className="iso-telemetry">
             <span className="iso-stat-box">
-              Tiles checked: <strong>{metrics.scanned}</strong>
+              Checked: <strong>{metrics.scanned}</strong>
             </span>
             <span className="iso-stat-box">
-              Route cost: <strong>{metrics.found ? metrics.cost : 'Blocked'}</strong>
+              Cost: <strong>{metrics.found ? metrics.cost : 'Blocked'}</strong>
+            </span>
+            <span
+              className={`iso-optimality-badge ${
+                !metrics.found ? 'blocked' : isOptimal ? 'optimal' : 'suboptimal'
+              }`}
+            >
+              <span className="status-dot" />
+              {!metrics.found
+                ? 'Blocked'
+                : isOptimal
+                  ? 'Cheapest route'
+                  : `+${metrics.cost - metrics.optimalCost} extra cost`}
             </span>
           </div>
-          <span
-            className={`iso-optimality-badge ${
-              !metrics.found ? 'blocked' : isOptimal ? 'optimal' : 'suboptimal'
-            }`}
-          >
-            <span className="status-dot" />
-            {!metrics.found
-              ? 'No path possible'
-              : isOptimal
-                ? 'Cheapest path found'
-                : `Suboptimal route (+${metrics.cost - metrics.optimalCost} extra cost)`}
-          </span>
         </div>
       </div>
 
-      {/* Center: Full-Width 3D Isometric Board Stage */}
       <div className="iso-stage-wrapper">
         <div className="iso-stage-frame">
+          {!hasInteracted && (
+            <div className="iso-try-prompt" aria-hidden="true">
+              Click or drag tiles to paint {activeBrushMeta.label.toLowerCase()}
+            </div>
+          )}
+
           <div className="iso-perspective-wrap">
             <div className="iso-grid">
-              {Array.from({ length: ROWS }).map((_, r) =>
-                Array.from({ length: COLS }).map((__, c) => {
-                  const k = key(r, c);
+              {Array.from({ length: SANDBOX_ROWS }).map((_, r) =>
+                Array.from({ length: SANDBOX_COLS }).map((__, c) => {
+                  const k = cellKey(r, c);
                   const tType = terrain.get(k) ?? 'empty';
-                  const isStart = r === START.r && c === START.c;
-                  const isTarget = r === TARGET.r && c === TARGET.c;
+                  const isStart = r === SANDBOX_START.r && c === SANDBOX_START.c;
+                  const isTarget = r === SANDBOX_TARGET.r && c === SANDBOX_TARGET.c;
                   const isPath = pathSet.has(k);
                   const isVisited = visitedSet.has(k);
 
@@ -373,7 +240,7 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
                     `terrain-${tType}`,
                     isStart ? 'tile-start' : '',
                     isTarget ? 'tile-target' : '',
-                    isPath ? 'tile-path' : isVisited ? 'tile-visited' : ''
+                    isPath ? 'tile-path' : isVisited ? 'tile-visited' : '',
                   ]
                     .filter(Boolean)
                     .join(' ');
@@ -388,22 +255,12 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
                         applyBrushAt(r, c, true);
                       }}
                       onMouseEnter={() => {
-                        if (isDrawingRef.current) {
-                          applyBrushAt(r, c, false);
-                        }
+                        if (isDrawingRef.current) applyBrushAt(r, c, false);
                       }}
                       aria-label={`Row ${r + 1} Col ${c + 1} (${tType})`}
                     >
                       <span className="iso-tile-top">
-                        {isStart
-                          ? 'S'
-                          : isTarget
-                            ? 'G'
-                            : tType === 'mountain'
-                              ? '10'
-                              : tType === 'swamp'
-                                ? '5'
-                                : ''}
+                        {isStart ? 'S' : isTarget ? 'G' : tType === 'mountain' ? '10' : tType === 'swamp' ? '5' : ''}
                       </span>
                     </button>
                   );
@@ -413,51 +270,60 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
           </div>
         </div>
 
-        <div className="sim-legend">
-          <span><span className="legend-dot start" /> Start (S)</span>
-          <span><span className="legend-dot target" /> Goal (G)</span>
-          <span><span className="legend-dot wall" /> Wall (blocked)</span>
-          <span><span className="legend-dot mountain" /> Mountain (cost 10)</span>
-          <span><span className="legend-dot swamp" /> Swamp (cost 5)</span>
-          <span><span className="legend-dot path" /> Chosen route</span>
+        {/* Interactive Legend: exact visual swatches; click Wall/Mountain/Swamp/Eraser to paint immediately */}
+        <div className="sim-legend-bar" role="group" aria-label="Interactive tile legend and brush picker">
+          <div className="sim-legend-group">
+            <span className="sim-legend-item">
+              <span className="legend-tile start">S</span>
+              <span>Start</span>
+            </span>
+            <span className="sim-legend-item">
+              <span className="legend-tile target">G</span>
+              <span>Goal</span>
+            </span>
+            <span className="sim-legend-item">
+              <span className="legend-tile visited" />
+              <span>Scanned</span>
+            </span>
+            <span className="sim-legend-item">
+              <span className="legend-tile path" />
+              <span>Route</span>
+            </span>
+          </div>
+
+          <div className="sim-legend-brushes">
+            <span className="sim-brush-prompt">Click to paint:</span>
+            {BRUSHES.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                aria-pressed={brush === b.id}
+                onClick={() => {
+                  setHasInteracted(true);
+                  setBrush(b.id);
+                }}
+                className={`legend-brush-chip ${brush === b.id ? 'active' : ''}`}
+                title={b.hint}
+              >
+                <span className={`legend-tile ${b.chipClass}`}>{b.chipText}</span>
+                <span>{b.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Bottom Controls Dock: Algorithm, Brush, Actions */}
-      <div className="iso-controls-dock">
+      <div className="iso-controls-dock iso-controls-dock-two">
         <div className="iso-control-block">
-          <span className="iso-group-label">1. Algorithm</span>
+          <span className="iso-group-label">1. Switch algorithm</span>
           <div className="iso-btn-grid" role="group" aria-label="Select pathfinding algorithm">
-            {(
-              [
-                {
-                  id: 'astar',
-                  label: 'A* (weighted)',
-                  desc: 'Finds the cheapest path by combining straight-line distance to the goal with terrain cost.'
-                },
-                {
-                  id: 'dijkstra',
-                  label: 'Dijkstra',
-                  desc: 'Checks tiles outward in order of terrain cost; always finds the cheapest possible path.'
-                },
-                {
-                  id: 'bfs',
-                  label: 'BFS (unweighted)',
-                  desc: 'Finds the path with the fewest steps, completely ignoring Mountain and Swamp penalties.'
-                },
-                {
-                  id: 'greedy',
-                  label: 'Greedy',
-                  desc: 'Heads straight toward the goal based only on distance—fast, but easily tricked by obstacles.'
-                }
-              ] as const
-            ).map((item) => (
+            {ALGORITHMS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 className={`iso-grid-btn ${algo === item.id ? 'active' : ''}`}
                 onClick={() => handleAlgoChange(item.id)}
-                title={item.desc}
+                title={item.hint}
               >
                 {item.label}
               </button>
@@ -466,61 +332,31 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
         </div>
 
         <div className="iso-control-block">
-          <span className="iso-group-label">2. Click/drag terrain brush</span>
-          <div className="iso-btn-grid" role="group" aria-label="Terrain brush">
-            {(
-              [
-                { id: 'wall', label: 'Wall (blocked)', desc: 'Blocks movement completely.' },
-                { id: 'mountain', label: 'Mountain (10)', desc: 'Slow terrain with a movement cost of 10.' },
-                { id: 'swamp', label: 'Swamp (5)', desc: 'Slow terrain with a movement cost of 5.' },
-                { id: 'empty', label: 'Erase tile', desc: 'Resets a tile back to normal ground (cost 1).' }
-              ] as const
-            ).map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={`iso-brush-btn brush-${b.id} ${brush === b.id ? 'active' : ''}`}
-                onClick={() => setBrush(b.id)}
-                title={b.desc}
-              >
-                {b.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="iso-control-block">
-          <span className="iso-group-label">3. Board actions</span>
+          <span className="iso-group-label">2. Reset or generate map</span>
           <div className="iso-btn-grid">
             <button
               type="button"
               className="btn btn-sm btn-primary"
               onClick={() => executeSimulation(terrain, algo, true)}
             >
-              {isRunning ? 'Solving...' : 'Replay search'}
+              {isRunning ? 'Solving...' : 'Replay'}
             </button>
             <button
               type="button"
               className="btn btn-sm btn-surface"
               onClick={handleGenerateWeightedTerrain}
-              title="Generates random mountain ranges and swamps"
             >
-              Random terrain
+              Random hills
             </button>
             <button
               type="button"
               className="btn btn-sm btn-surface"
               onClick={handleGenerateMaze}
-              title="Generates a recursive-division maze"
             >
               Wall maze
             </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
-              onClick={handleClear}
-            >
-              Clear board
+            <button type="button" className="btn btn-sm btn-ghost" onClick={handleClear}>
+              Clear grid
             </button>
           </div>
         </div>

@@ -1,63 +1,76 @@
 :root {
-  color-scheme: dark;
+  --obsidian-950: #000000;
+  --obsidian-900: #05070d;
+  --obsidian-850: #090e1a;
+  --obsidian-800: #10182b;
+  --obsidian-700: #192642;
+  --obsidian-600: #25385e;
 
-  /* True OLED Black Base */
-  --bg-base: #000000;
+  --ice-pure: #ffffff;
+  --ice-50: #f7faff;
+  --ice-100: #e9f1fc;
+  --ice-200: #c4d3e6;
+  --ice-300: #93a7c2;
+  --ice-400: #6b819e;
 
-  /* Translucent Cards (~46% tint) + Deeper Interactive Wells (~68% tint) for Crisp Readability */
-  --bg-surface: rgba(3, 8, 6, 0.46);
-  --bg-surface-hover: rgba(5, 13, 9, 0.58);
-  --bg-surface-solid: rgba(4, 10, 8, 0.94);
-  --bg-well: rgba(2, 6, 4, 0.68);
-  --bg-elevated: rgba(255, 255, 255, 0.10);
-  --bg-glass: rgba(3, 8, 6, 0.84);
+  --crimson-950: #240208;
+  --crimson-900: #4c0410;
+  --crimson-800: #7f0a1d;
+  --crimson-700: #b51029;
+  --crimson-500: #ef1d36;
+  --crimson-400: #ff2e4c;
+  --crimson-300: #ff667c;
 
-  /* Foreground Brand Structural Color */
-  --fg-brand: #FFFFFF;
-  --fg-brand-subtle: rgba(255, 255, 255, 0.18);
+  --bg-void: var(--obsidian-950);
+  --bg-well: rgba(2, 4, 9, 0.72);
 
-  /* Accent & Attention: Warm Sunlit Amber */
-  --accent: #F59E0B;
-  --accent-hover: #FBBF24;
-  --accent-subtle: rgba(245, 158, 11, 0.18);
-  --accent-text: #1A1002;
+  --surface-glass-1: rgba(3, 6, 13, 0.64);
+  --surface-glass-2-top: rgba(12, 20, 36, 0.64);
+  --surface-glass-2-bot: rgba(2, 4, 9, 0.80);
+  --surface-glass-3-top: rgba(14, 23, 40, 0.62);
+  --surface-glass-3-bot: rgba(2, 4, 9, 0.78);
+  --surface-glass-4: rgba(4, 7, 14, 0.82);
+  --surface-glass-dialog: rgba(4, 7, 14, 0.94);
+  --surface-glass-hover: rgba(22, 36, 62, 0.74);
+  --surface-chip: rgba(4, 7, 14, 0.78);
+  --surface-badge: rgba(2, 5, 11, 0.88);
 
-  /* Pure White Typography for Maximum Contrast over Ultra-Clear Glass */
-  --text-primary: #FFFFFF;
-  --text-secondary: #FFFFFF;
-  --text-muted: #EEF2F6;
-  --text-on-accent: #1A1002;
+  --border-glass-subtle: rgba(233, 241, 252, 0.16);
+  --border-glass-default: rgba(233, 241, 252, 0.27);
+  --border-glass-strong: rgba(255, 255, 255, 0.52);
+  --border-subtle: var(--border-glass-subtle);
 
-  /* Single-Pass Crisp Drop Shadows for Legibility Without Blur Lag */
-  --text-halo-strong: 0 2px 4px rgba(0, 0, 0, 0.96);
-  --text-halo-body: 0 1px 2px rgba(0, 0, 0, 0.96);
-  --text-halo-meta: 0 1px 2px rgba(0, 0, 0, 0.96);
+  --pill-solid-bg: var(--ice-pure);
+  --pill-solid-hover: var(--ice-50);
+  --pill-solid-text: var(--obsidian-950);
 
-  /* Delicate Crisp Glass Hairlines */
-  --border-subtle: rgba(255, 255, 255, 0.18);
-  --border-strong: #F59E0B;
-  --border-focus: #F59E0B;
+  --text-primary: var(--ice-pure);
+  --text-body: #cddae9;
+  --text-secondary: var(--ice-200);
+  --text-eyebrow: var(--ice-300);
+  --text-muted: var(--ice-300);
+  --text-subtle: var(--ice-400);
+  --text-on-accent: var(--ice-pure);
 
-  /* Depth */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.75);
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.8);
-  --shadow-hover: 0 8px 36px rgba(0, 0, 0, 0.9);
+  --accent: var(--crimson-400);
+  --accent-subtle: rgba(255, 46, 76, 0.20);
+  --accent-border: rgba(255, 46, 76, 0.54);
 
-  /* Typography — Fraunces for Headings, Familjen Grotesk for Body */
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-sans: 'Familjen Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Nested Radii — Structured Architectural Corners */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 12px;
-  --radius-pill: 6px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
+  --radius-pill: 9999px;
 
-  /* Motion */
-  --ease-default: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-fast: 150ms;
-  --duration-normal: 220ms;
+  --ease-out-quart: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-quint: cubic-bezier(0.77, 0, 0.175, 1);
+  --text-halo-strong:
+    0 2px 12px rgba(0, 0, 0, 0.98),
+    0 8px 32px rgba(0, 0, 0, 0.92);
+  --text-halo-meta:
+    0 1px 6px rgba(0, 0, 0, 0.94);
 }

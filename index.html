@@ -1,27 +1,109 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="dark light" />
-  <title>Bryan Thomas — Computer Engineer &amp; Software Developer</title>
-  <meta name="description" content="Portfolio of Bryan Thomas — Computer Engineering graduate building full-stack web apps, developer tools, and enterprise IT systems." />
-  <meta name="author" content="Bryan Thomas" />
-  <meta property="og:title" content="Bryan Thomas — Computer Engineer &amp; Software Developer" />
-  <meta property="og:description" content="I build full-stack web apps, developer tools, and reliable backend systems." />
-  <meta property="og:image" content="https://avatars.githubusercontent.com/u/157053252?v=4" />
-  <link id="site-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg?v=8" />
-  <link rel="apple-touch-icon" href="/favicon.svg?v=8" />
-
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500&display=swap"
-    rel="stylesheet"
-  />
-</head>
-<body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
-</body>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="author" content="Bryan Thomas" />
+    <meta
+      name="description"
+      content="Portfolio of Bryan Thomas, Computer Engineering graduate building full-stack web apps, developer tools, and enterprise IT systems."
+    />
+    <meta property="og:title" content="Bryan Thomas | Computer Engineer & Software Developer" />
+    <meta
+      property="og:description"
+      content="I build full-stack web apps, developer tools, and reliable backend systems."
+    />
+    <meta property="og:image" content="/images/bryan-avatar.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Bryan Thomas | Computer Engineer &amp; Software Developer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      #app-skeleton {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: radial-gradient(circle at 50% 42%, #0a101e 0%, #000000 62%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px 16px 0;
+        transition: opacity 260ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+      #app-skeleton.is-ready {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .sk-shimmer {
+        background: linear-gradient(90deg, rgba(230, 238, 248, 0.06) 25%, rgba(230, 238, 248, 0.14) 50%, rgba(230, 238, 248, 0.06) 75%);
+        background-size: 200% 100%;
+        animation: sk-sweep 1.3s ease-in-out infinite;
+      }
+      .sk-hud {
+        width: min(100%, 1440px);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 8px;
+      }
+      .sk-hud-left { height: 42px; width: 144px; border-radius: 9999px; border: 1px solid rgba(233, 241, 252, 0.12); }
+      .sk-hud-right { height: 42px; width: 204px; border-radius: 9999px; border: 1px solid rgba(233, 241, 252, 0.12); }
+      .sk-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        width: min(100%, 660px);
+        margin-bottom: 10vh;
+      }
+      .sk-pill { height: 32px; width: 280px; border-radius: 9999px; }
+      .sk-title { height: 68px; width: min(82%, 440px); border-radius: 16px; }
+      .sk-sub { height: 24px; width: min(92%, 560px); border-radius: 10px; }
+      .sk-line { height: 14px; width: min(88%, 520px); border-radius: 8px; }
+      .sk-line-short { height: 14px; width: min(64%, 380px); border-radius: 8px; }
+      .sk-actions { display: flex; gap: 12px; margin-top: 10px; }
+      .sk-btn { height: 40px; width: 122px; border-radius: 9999px; }
+      .sk-horizon {
+        width: 100%;
+        height: 18vh;
+        background: radial-gradient(ellipse 70% 100% at 50% 100%, rgba(239, 29, 54, 0.28) 0%, transparent 72%);
+        border-top: 1px solid rgba(255, 46, 76, 0.16);
+      }
+      @keyframes sk-sweep {
+        0% { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sk-shimmer { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app-skeleton" role="status" aria-label="Loading portfolio">
+      <div class="sk-hud">
+        <div class="sk-hud-left sk-shimmer"></div>
+        <div class="sk-hud-right sk-shimmer"></div>
+      </div>
+      <div class="sk-center">
+        <div class="sk-pill sk-shimmer"></div>
+        <div class="sk-title sk-shimmer"></div>
+        <div class="sk-sub sk-shimmer"></div>
+        <div class="sk-line sk-shimmer"></div>
+        <div class="sk-line-short sk-shimmer"></div>
+        <div class="sk-actions">
+          <div class="sk-btn sk-shimmer"></div>
+          <div class="sk-btn sk-shimmer"></div>
+        </div>
+      </div>
+      <div class="sk-horizon"></div>
+    </div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
 </html>

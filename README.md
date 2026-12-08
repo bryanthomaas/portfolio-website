@@ -1,70 +1,46 @@
-# Bryan Thomas — Portfolio
+# Bryan Thomas | Portfolio
 
-Personal engineering portfolio and systems showcase for **Bryan Thomas**, Computer Engineering graduate from the **University of Cincinnati**.
+Personal portfolio built with React 19, TypeScript, Vite, Tailwind CSS v4, GSAP, Lenis, and WebGL.
 
-**Live Site**: [bryanthomas.site](https://bryanthomas.site)
-
----
-
-## Features
-
-- **3D Pathfinding Sandbox**: Interactive isometric grid running A*, Dijkstra, BFS, and Greedy Search with real-time terrain manipulation (Mountains, Swamps, Walls) and route cost telemetry.
-- **Featured Projects**: Filterable showcase of full-stack web applications, AI tools, and embedded systems research with direct repository links and architecture deep-dives.
-- **Technical Stack**: Categorized directory of languages, frameworks, cloud infrastructure, and hardware tools with production context notes.
-- **Verified Credentials**: Academic milestones including University of Cincinnati CeCredential validation and enterprise IT experience at Encore Technologies.
-- **OLED-Calibrated Design**: Inky deep-dark aesthetic with smooth scrolling (Lenis) and fluid layout animations (GSAP Flip).
-- **Procedural ASCII Sky Background**: Real-time atmospheric cloud drift rendered via procedural ASCII math and canvas glyph atlas (`ascii-magic-art`), dynamically scaled to native display pixel ratios for razor-sharp fidelity.
-- **Fully Responsive**: Optimized for desktops, tablets, and mobile phone browsers with adaptive touch controls and mobile navigation.
-
----
-
-## Tech Stack
-
-- **Frontend**: [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/)
-- **Build Tool**: [Vite 6](https://vitejs.dev/)
-- **Animations**: [GSAP 3](https://greensock.com/gsap/) (`ScrollTrigger`, `Flip`)
-- **Smooth Scrolling**: [Lenis](https://lenis.darkroom.engineering/)
-- **Background Art**: [ascii-magic-art](https://www.npmjs.com/package/ascii-magic-art) (procedural canvas glyph engine)
-- **Styling**: Semantic CSS with custom design tokens
-- **Deployment**: [Vercel](https://vercel.com/) with SPA routing and analytics
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- npm or pnpm
-
-### Local Development
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/bryanthomaas/portfolio-website.git
-   cd portfolio-website
-   ```
-
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
-3. Start the dev server:
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:8080` in your browser.
-
-### Production Build
+## Quick Start
 
 ```bash
-npm run build
-npm run preview
+npm install
+npm run dev
 ```
 
----
+Other scripts:
 
-## License
+- `npm run build`: type-check and build production bundle into `dist/`
+- `npm run preview`: preview the production build locally
+- `npm test`: run unit tests
 
-MIT © [Bryan Thomas](https://github.com/bryanthomaas)
+## Updating Portfolio Content
+
+All copy and structured portfolio data lives in `src/content/`. The printable Resume modal reads directly from these same files, so updating an entry updates both the main page and the resume view automatically.
+
+| To update... | Edit file | Notes |
+| --- | --- | --- |
+| Bio, contact links, portrait, resume PDF | `src/content/profile.ts` | Email, phone, GitHub, LinkedIn, headline, bio, `portraitUrl` |
+| Add or edit a project | `src/content/projects.ts` | Append a `ProjectItem` object to `PROJECTS` (screenshots go in `public/images/`) |
+| Add or edit a job / co-op role | `src/content/experience.ts` | Add a new object to the top of `EXPERIENCE` (`resumeSummary` populates the resume sheet) |
+| Add or edit skills | `src/content/skills.ts` | Update `SKILLS` (cards) and `RESUME_SKILL_GROUPS` (resume lines) |
+| Add a degree or certification | `src/content/education.ts` | Add an entry to `EDUCATION` |
+| Replace Resume PDF | `public/Bryan_Thomas_Resume.pdf` | Keep the filename or update `resumePdfUrl` in `src/content/profile.ts` |
+
+## Project Layout
+
+```text
+src/
+├── content/        # Editable portfolio data (profile, projects, experience, skills, education)
+├── components/
+│   ├── stage/      # WebGL background shader & animated poppy meadow canvas
+│   ├── nav/        # Quick search popover
+│   ├── projects/   # Horizontal project card
+│   ├── contact/    # Direct channels & mailto contact form
+│   └── modals/     # Printable resume dialog
+├── hooks/          # Smooth scroll, rim lighting, keyboard shortcuts
+├── lib/            # Pathfinding solver, scroll math, poppy geometry/sprites, validation
+├── shaders/        # GLSL vertex & fragment shaders
+└── styles/         # Design tokens, glass surfaces, buttons, sandbox, modals
+```

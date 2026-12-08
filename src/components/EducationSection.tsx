@@ -1,67 +1,119 @@
-import React from 'react';
-import type { EducationEntry } from '../data/portfolioData';
+import { ShieldCheck } from 'lucide-react';
+import { EDUCATION } from '../content';
+import { renderHighlightedCopy } from '../lib/highlightMetrics';
 
-interface EducationSectionProps {
-  education: EducationEntry[];
-}
-
-/**
- * Education timeline displaying academic history, honors, and verified CeCredential data.
- */
-export const EducationSection: React.FC<EducationSectionProps> = React.memo(({ education }) => {
+export function EducationSection() {
   return (
-    <section className="section-container" id="education">
-      <div className="section-header">
-        <h2 className="section-title">Education</h2>
-        <p className="section-subtitle">
+    <section
+      id="education"
+      className="relative z-10 mx-auto w-full max-w-[1220px] px-5 py-24 sm:px-10"
+    >
+      <div className="mb-10 max-w-[620px]">
+        <h2
+          className="font-editorial text-[42px] leading-[1.04] sm:text-[56px]"
+          style={{ textShadow: 'var(--text-halo-strong)' }}
+        >
+          Education
+        </h2>
+        <p
+          className="mt-2 text-[15.5px] leading-relaxed"
+          style={{ color: 'var(--text-secondary)', textShadow: 'var(--text-halo-strong)' }}
+        >
           Academic background and verified degree credentials.
         </p>
       </div>
 
-      <div className="timeline-single-file">
-        {education.map((edu) => (
-          <div
-            key={edu.institution + edu.degree}
-            className={`timeline-item card ${edu.isVerifiedCredential ? 'credential-card' : ''}`}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {EDUCATION.map((entry) => (
+          <article
+            key={entry.code}
+            className="glass-panel flex flex-col justify-between p-6 sm:p-8"
           >
-            <div className="timeline-meta-row">
-              <span className="timeline-tag">{edu.code}</span>
-              <span className="timeline-period">{edu.period}</span>
-            </div>
-            <h3 className="timeline-role">{edu.degree}</h3>
-            <p className="timeline-org">
-              {edu.institution} · {edu.location}
-            </p>
-
-            {edu.isVerifiedCredential && edu.credentialId && edu.credentialUrl && (
-              <div className="cediploma-badge-box">
-                <div className="cediploma-info">
-                  <span className="cediploma-label">Verified Electronic Credential</span>
-                  <span className="cediploma-id">
-                    CeDiD: <strong>{edu.credentialId}</strong>
-                  </span>
-                </div>
-                <a
-                  href={edu.credentialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-primary btn-sm"
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-medium"
+                  style={
+                    entry.isVerifiedCredential
+                      ? {
+                          backgroundColor: 'var(--accent-subtle)',
+                          borderColor: 'var(--accent-border)',
+                          color: 'var(--crimson-300)',
+                        }
+                      : {
+                          backgroundColor: 'var(--surface-chip)',
+                          borderColor: 'var(--border-glass-default)',
+                          color: 'var(--ice-100)',
+                        }
+                  }
                 >
-                  Verify on UC Registrar ↗
-                </a>
-              </div>
-            )}
+                  {entry.isVerifiedCredential && <ShieldCheck className="h-3.5 w-3.5" />}
+                  <span>{entry.tag}</span>
+                </span>
 
-            <ul className="timeline-points">
-              {edu.points.map((pt) => (
-                <li key={pt}>{pt}</li>
-              ))}
-            </ul>
-          </div>
+                <span
+                  className="text-[13px] font-medium tabular-nums"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  {entry.period}
+                </span>
+              </div>
+
+              <h3 className="mt-4 text-[21px] leading-snug font-bold tracking-[-0.015em]">
+                {entry.degree}
+              </h3>
+
+              <p
+                className="mt-1.5 text-[14.25px] font-medium"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                {entry.institution} ·{' '}
+                <span style={{ color: 'var(--text-eyebrow)' }}>{entry.location}</span>
+              </p>
+
+              {entry.credentialId && (
+                <div
+                  className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5"
+                  style={{
+                    backgroundColor: 'var(--surface-chip)',
+                    borderColor: 'var(--border-glass-default)',
+                  }}
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                    <span className="font-medium" style={{ color: 'var(--crimson-300)' }}>
+                      Verified Electronic Credential
+                    </span>
+                    <span style={{ color: 'var(--text-subtle)' }}>|</span>
+                    <span className="font-telemetry font-semibold" style={{ color: 'var(--ice-pure)' }}>
+                      CeDiD: {entry.credentialId}
+                    </span>
+                  </div>
+
+                  {entry.credentialUrl && (
+                    <a
+                      href={entry.credentialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-surface btn-sm"
+                    >
+                      Verify on UC Registrar ↗
+                    </a>
+                  )}
+                </div>
+              )}
+
+              <ul
+                className="mt-5 flex list-disc flex-col gap-2.5 pl-4 text-[14.5px] leading-[1.68]"
+                style={{ color: 'var(--text-body)' }}
+              >
+                {entry.points.map((pt) => (
+                  <li key={pt}>{renderHighlightedCopy(pt)}</li>
+                ))}
+              </ul>
+            </div>
+          </article>
         ))}
       </div>
     </section>
   );
-});
-
-EducationSection.displayName = 'EducationSection';
+}

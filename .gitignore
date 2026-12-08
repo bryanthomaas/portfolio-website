@@ -3,12 +3,12 @@ node_modules/
 .pnp
 .pnp.js
 
-# Production build artifacts
+# Production build
 dist/
 dist-ssr/
 *.local
 
-# Environment variables & secrets
+# Environment files
 .env
 .env.local
 .env.development.local
@@ -37,6 +37,5 @@ Thumbs.db
 # TypeScript cache
 *.tsbuildinfo
 
-# Internal artifacts
-.agents/
-.gemini/
+# Local tool metadata
+.vercel/

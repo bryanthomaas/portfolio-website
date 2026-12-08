@@ -3,23 +3,25 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
 import { useGSAP } from '@gsap/react';
-import type { ProjectItem } from '../projects.config';
+import type { ProjectItem } from '../content';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, DrawSVGPlugin);
 
 interface ProjectVisualProps {
-  project: ProjectItem;
-  onInspect: (id: ProjectItem['id']) => void;
+  readonly project: ProjectItem;
 }
 
-export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project, onInspect }) => {
+export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [activeSlide, setActiveSlide] = useState(0);
 
   useGSAP(
     () => {
       if (!containerRef.current) return;
-      const paths = containerRef.current.querySelectorAll<SVGPathElement | SVGLineElement>('.circuit-draw-path');
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const paths = containerRef.current.querySelectorAll<SVGPathElement | SVGLineElement>(
+        '.circuit-draw-path'
+      );
       if (paths.length === 0) return;
 
       gsap.fromTo(
@@ -27,13 +29,13 @@ export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project
         { drawSVG: '0%' },
         {
           drawSVG: '100%',
-          duration: 1.2,
+          duration: 1.1,
           ease: 'power2.out',
           scrollTrigger: {
             trigger: containerRef.current,
             start: 'top 88%',
-            toggleActions: 'play none none reverse'
-          }
+            toggleActions: 'play none none reverse',
+          },
         }
       );
     },
@@ -50,35 +52,22 @@ export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project
     const isContain = visual.fit === 'contain';
 
     return (
-      <div
-        className="project-visual"
-        ref={containerRef}
-        style={visual.backdropColor ? { backgroundColor: visual.backdropColor } : undefined}
-      >
+      <div className="project-visual" ref={containerRef}>
         <img
           src={src}
           alt={alt}
           className={`project-img ${isContain ? 'project-img-contain' : ''}`.trim()}
-          width="600"
-          height="338"
+          width="680"
+          height="260"
           loading="lazy"
           decoding="async"
-          referrerPolicy="no-referrer"
         />
-        {!slides && (
-          <div className="project-overlay">
-            <a
-              href={project.repo}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary btn-sm"
-            >
-              GitHub Repository ↗
-            </a>
-          </div>
-        )}
         {slides && slides.length > 1 && (
-          <div className="project-gallery-tabs" role="tablist" aria-label={`${project.title} screenshots`}>
+          <div
+            className="project-gallery-tabs"
+            role="tablist"
+            aria-label={`${project.title} screenshots`}
+          >
             {slides.map((slide, idx) => (
               <button
                 key={slide.label}
@@ -128,16 +117,6 @@ export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project
               {idx < visual.steps.length - 1 && <div className="diag-arrow">→</div>}
             </React.Fragment>
           ))}
-        </div>
-        <div className="project-overlay">
-          <a
-            href={project.repo}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-sm"
-          >
-            GitHub Repository ↗
-          </a>
         </div>
       </div>
     );
@@ -189,16 +168,6 @@ export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project
             ))}
           </div>
         </div>
-        <div className="project-overlay">
-          <a
-            href={project.repo}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-sm"
-          >
-            GitHub Repository ↗
-          </a>
-        </div>
       </div>
     );
   }
@@ -244,62 +213,11 @@ export const ProjectVisual: React.FC<ProjectVisualProps> = React.memo(({ project
             ))}
           </div>
         </div>
-        <div className="project-overlay">
-          <a
-            href={project.repo}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-primary btn-sm"
-          >
-            GitHub Repository ↗
-          </a>
-        </div>
       </div>
     );
   }
 
-  // Automatic fallback visual if `visual` is omitted in src/projects.config.ts
-  const fallbackSteps = project.tags.slice(0, 4);
-  return (
-    <div className="project-visual visual-diagram" ref={containerRef}>
-      <div className="diagram-canvas">
-        <svg
-          className="diagram-circuit-svg"
-          viewBox="0 0 560 90"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            className="circuit-draw-path"
-            d="M 40 45 L 520 45"
-            stroke="var(--accent)"
-            strokeWidth="2"
-            strokeDasharray="4 4"
-            fill="none"
-          />
-        </svg>
-        {fallbackSteps.map((tag, idx) => (
-          <React.Fragment key={tag}>
-            <div className="diag-node">
-              {tag}
-              <small>Module {idx + 1}</small>
-            </div>
-            {idx < fallbackSteps.length - 1 && <div className="diag-arrow">→</div>}
-          </React.Fragment>
-        ))}
-      </div>
-      <div className="project-overlay">
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => onInspect(project.id)}
-        >
-          Inspect Architecture
-        </button>
-      </div>
-    </div>
-  );
+  return null;
 });
 
 ProjectVisual.displayName = 'ProjectVisual';
-export default ProjectVisual;
