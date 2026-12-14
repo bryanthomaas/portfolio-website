@@ -123,20 +123,20 @@ void main() {
     log(diskR + 0.075) * mix(2.1, 3.3, u_warpPlunge) - u_rotPhase * (0.65 + u_warpPlunge * 0.65)
   );
 
-  float wx = fbmLow(spiralCoord + vec3(1.7, 4.2, 0.8));
-  float wy = fbmLow(spiralCoord + vec3(8.3, 2.8, 3.4));
+  float wx = noise3(spiralCoord + vec3(1.7, 4.2, 0.8));
+  float wy = noise3(spiralCoord + vec3(8.3, 2.8, 3.4));
   vec3 warp = vec3(wx, wy, wx * 0.62 - wy * 0.38 + 0.36);
-  float cloudBase = fbmMain(spiralCoord + 1.65 * (warp - 0.45));
-  float fibrous = fbmLow(spiralCoord * 2.1 - 1.15 * warp + vec3(0.0, 0.0, u_rotPhase * 0.42));
+  float cloudBase = fbmLow(spiralCoord + 1.65 * (warp - 0.45));
+  float fibrous = noise3(spiralCoord * 2.1 - 1.15 * warp + vec3(0.0, 0.0, u_rotPhase * 0.42));
   float cloudDensity = smoothstep(0.28, 0.88, cloudBase * 0.66 + fibrous * 0.46);
 
   vec3 voidObsidian = vec3(0.000, 0.000, 0.000);
   vec3 stormSlate   = vec3(0.055, 0.095, 0.175);
   vec3 silverMist   = vec3(0.66, 0.78, 0.94);
   vec3 iceBright    = vec3(1.00, 1.04, 1.12);
-  vec3 rubyDeep     = vec3(0.68, 0.04, 0.14);
-  vec3 poppyCrimson = vec3(1.12, 0.10, 0.24);
-  vec3 crimsonEmber = vec3(1.18, 0.30, 0.40);
+  vec3 rubyDeep     = vec3(0.76, 0.02, 0.12);
+  vec3 poppyCrimson = vec3(1.24, 0.06, 0.22);
+  vec3 crimsonEmber = vec3(1.30, 0.22, 0.34);
 
   vec2 lensedUv = v_uv + normalize(centered + 1e-4) * (0.020 / (sphereR + 0.12));
 #ifdef MOBILE_QUALITY
@@ -169,7 +169,7 @@ void main() {
 
   float sphereAngle = atan(rotP.y, rotP.x);
   if (u_warpPlunge > 0.01) {
-    float warpStreaks = fbmLow(vec3(cos(sphereAngle) * 7.5, sin(sphereAngle) * 7.5, log(sphereR + 0.12) * 3.8 - u_rotPhase * 2.2));
+    float warpStreaks = noise3(vec3(cos(sphereAngle) * 7.5, sin(sphereAngle) * 7.5, log(sphereR + 0.12) * 3.8 - u_rotPhase * 2.2));
     float warpMask = smoothstep(0.40, 0.88, warpStreaks) * smoothstep(eyeRadius * 0.72, eyeRadius * 2.1, sphereR) * smoothstep(1.28, 0.40, sphereR);
     col += mix(poppyCrimson, silverMist, 0.5 + 0.5 * sin(sphereAngle * 2.0)) * warpMask * u_warpPlunge * 0.68;
     col += iceBright * exp(-abs(sphereR - eyeRadius * 1.12) * 15.0) * u_warpPlunge * 0.55;
@@ -177,8 +177,8 @@ void main() {
 
   if (u_nebulaBloom > 0.01) {
     vec3 nebCoord = vec3(centered * 2.0, u_rotPhase * 0.26);
-    float nebA = fbmLow(nebCoord + warp * 1.15);
-    float nebB = fbmLow(nebCoord * 1.85 - warp * 0.9 + vec3(4.1, 2.3, 1.7));
+    float nebA = noise3(nebCoord + warp * 1.15);
+    float nebB = noise3(nebCoord * 1.85 - warp * 0.9 + vec3(4.1, 2.3, 1.7));
     float nebMask = smoothstep(0.32, 0.84, nebA) * smoothstep(eyeRadius * 0.90, eyeRadius * 2.05, sphereR) * smoothstep(1.28, 0.36, sphereR);
     vec3 nebPalette = mix(rubyDeep, poppyCrimson, smoothstep(0.28, 0.78, nebB));
     nebPalette = mix(nebPalette, silverMist, smoothstep(0.62, 0.90, nebA * 1.2));
@@ -195,8 +195,8 @@ void main() {
   }
 
   if (u_coronaEclipse > 0.01) {
-    float coronaProminence = fbmLow(vec3(cos(sphereAngle) * 5.5, sin(sphereAngle) * 5.5, u_rotPhase * 0.55));
-    float coronaFilaments = fbmLow(vec3(cos(sphereAngle) * 12.0, sin(sphereAngle) * 12.0, sphereR * 4.0 - u_rotPhase * 0.8));
+    float coronaProminence = noise3(vec3(cos(sphereAngle) * 5.5, sin(sphereAngle) * 5.5, u_rotPhase * 0.55));
+    float coronaFilaments = noise3(vec3(cos(sphereAngle) * 12.0, sin(sphereAngle) * 12.0, sphereR * 4.0 - u_rotPhase * 0.8));
     float coronaHalo = exp(-abs(sphereR - eyeRadius * 1.03) * mix(11.0, 27.0, u_coronaEclipse));
     float outerCorona = exp(-max(0.0, sphereR - eyeRadius * 1.0) * 6.2) * (0.45 + 0.85 * coronaProminence * coronaFilaments);
     col += iceBright * coronaHalo * mix(0.16, 1.05, u_coronaEclipse);

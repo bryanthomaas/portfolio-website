@@ -1,55 +1,27 @@
 export type ProjectCategory = 'ai-cloud' | 'fullstack' | 'frontend-3d' | 'hardware-rf';
 
-export interface ProjectSpecSection {
-  heading: string;
-  items: { lead: string; text: string }[];
+export interface ProjectVisualConfig {
+  readonly type: 'image';
+  readonly imageUrl: string;
+  readonly imageAlt?: string;
+  readonly fit?: 'cover' | 'contain';
+  readonly backdropColor?: string;
+  readonly gallery?: readonly { readonly url: string; readonly alt: string; readonly label: string }[];
 }
 
-export type ProjectVisualConfig =
-  | {
-      type: 'image';
-      imageUrl: string;
-      imageAlt?: string;
-      fit?: 'cover' | 'contain';
-      backdropColor?: string;
-      gallery?: { url: string; alt: string; label: string }[];
-    }
-  | {
-      type: 'pipeline';
-      steps: { title: string; subtitle: string }[];
-    }
-  | {
-      type: 'metrics';
-      headlineLabel: string;
-      headlineValue: string;
-      delta?: string;
-      badge?: string;
-      pills: string[];
-    }
-  | {
-      type: 'signal';
-      formula: string;
-      formulaSub: string;
-      leftNode: { title: string; subtitle: string };
-      rightNode: { title: string; subtitle: string };
-      waveLabels: [string, string];
-      pills: string[];
-    };
-
 export interface ProjectItem {
-  id: string;
-  code: string;
-  domainTag: string;
-  categories: ProjectCategory[];
-  title: string;
-  subtitle: string;
-  repo: string;
-  visual?: ProjectVisualConfig;
-  description: string;
-  bullets: string[];
-  tags: string[];
-  specSections: ProjectSpecSection[];
-  includeInResume?: boolean;
+  readonly id: string;
+  readonly code: string;
+  readonly domainTag: string;
+  readonly categories: readonly ProjectCategory[];
+  readonly title: string;
+  readonly subtitle: string;
+  readonly repo: string;
+  readonly visual?: ProjectVisualConfig;
+  readonly description: string;
+  readonly bullets: readonly string[];
+  readonly tags: readonly string[];
+  readonly includeInResume?: boolean;
 }
 
 export const PROJECTS: ProjectItem[] = [
@@ -83,7 +55,6 @@ export const PROJECTS: ProjectItem[] = [
       'Mermaid.js',
       'Docker',
     ],
-    specSections: [],
   },
   {
     id: 'algo-visualizer',
@@ -132,7 +103,6 @@ export const PROJECTS: ProjectItem[] = [
       'Web Audio API',
       'WCAG 2.2 AA',
     ],
-    specSections: [],
   },
   {
     id: 'vault-ledger',
@@ -166,7 +136,6 @@ export const PROJECTS: ProjectItem[] = [
       'Argon2id',
       'Docker',
     ],
-    specSections: [],
   },
   {
     id: 'spike-hub',
@@ -212,7 +181,6 @@ export const PROJECTS: ProjectItem[] = [
       'Docker',
       'GitHub Actions',
     ],
-    specSections: [],
   },
   {
     id: 'wearable-sensor',
@@ -243,6 +211,5 @@ export const PROJECTS: ProjectItem[] = [
       'NumPy',
       'RF Signal Processing',
     ],
-    specSections: [],
   },
 ];

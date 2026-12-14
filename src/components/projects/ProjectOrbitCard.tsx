@@ -8,20 +8,20 @@ interface ProjectOrbitCardProps {
 
 export function ProjectOrbitCard({ project }: ProjectOrbitCardProps) {
   return (
-    <article className="project-orbit-card glass-panel flex w-full flex-col justify-between p-6 will-change-[transform,opacity] lg:w-[740px] lg:shrink-0 xl:w-[780px]">
+    <article className="project-orbit-card glass-panel flex w-full flex-col justify-between p-6 sm:p-7 lg:w-[820px] lg:shrink-0 xl:w-[880px]">
       <div>
         <ProjectVisual project={project} />
 
         <div className="mt-4 flex flex-col items-start justify-between gap-3 sm:flex-row">
           <div className="min-w-0 flex-1">
             <h3
-              className="text-[22px] leading-snug font-bold tracking-[-0.015em]"
+              className="text-[24px] leading-snug font-bold tracking-[-0.015em]"
               style={{ color: 'var(--text-primary)' }}
             >
               {project.title}
             </h3>
             <p
-              className="mt-0.5 text-[14.25px] font-medium"
+              className="mt-0.5 text-[15px] font-medium"
               style={{ color: 'var(--text-secondary)' }}
             >
               {project.subtitle}
@@ -42,7 +42,7 @@ export function ProjectOrbitCard({ project }: ProjectOrbitCardProps) {
         </div>
 
         <ul
-          className="mt-4 flex list-disc flex-col gap-2.5 pl-4 text-[14.25px] leading-[1.6]"
+          className="mt-4 flex list-disc flex-col gap-2.5 pl-4 text-[15px] leading-[1.62]"
           style={{ color: 'var(--text-body)' }}
         >
           {project.bullets.map((bullet) => (

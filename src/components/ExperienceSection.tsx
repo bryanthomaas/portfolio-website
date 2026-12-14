@@ -1,13 +1,92 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { EXPERIENCE } from '../content';
 import { renderHighlightedCopy } from '../lib/highlightMetrics';
 
+type ExperienceItem = (typeof EXPERIENCE)[number];
+
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-export const ExperienceSection = memo(function ExperienceSection() {
+interface ExperienceRolodexCardProps {
+  readonly item: ExperienceItem;
+  readonly idx: number;
+  readonly isCurrent: boolean;
+  readonly isFocused: boolean;
+  readonly onSelect: (idx: number) => void;
+}
+
+const ExperienceRolodexCard = memo(function ExperienceRolodexCard({
+  item,
+  idx,
+  isCurrent,
+  isFocused,
+  onSelect,
+}: ExperienceRolodexCardProps) {
+  return (
+    <div
+      onClick={() => {
+        if (!isFocused) onSelect(idx);
+      }}
+      className={`exp-deck-card absolute inset-x-0 px-1 ${isFocused ? '' : 'cursor-pointer'}`}
+    >
+      <article
+        className={`glass-panel rolodex-card-surface flex min-h-[420px] w-full flex-col justify-between rounded-2xl p-10 lg:p-12 xl:min-h-[460px] ${isCurrent ? 'experience-card-current' : ''}`}
+      >
+        <div>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3.5">
+              <h3 className="text-[32px] leading-tight font-bold tracking-[-0.022em] lg:text-[36px]">
+                {item.role}
+              </h3>
+              {isCurrent && (
+                <span
+                  className="inline-flex items-center rounded-md border px-2.5 py-0.5 text-[12.5px] font-semibold"
+                  style={{
+                    backgroundColor: 'var(--accent-subtle)',
+                    borderColor: 'var(--accent-border)',
+                    color: 'var(--crimson-300)',
+                  }}
+                >
+                  Current Role
+                </span>
+              )}
+            </div>
+
+            <span
+              className="shrink-0 text-[16px] font-medium tabular-nums"
+              style={{ color: isCurrent ? 'var(--ice-pure)' : 'var(--text-secondary)' }}
+            >
+              {item.period}
+            </span>
+          </div>
+
+          <p className="mt-2.5 text-[17.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            {item.org} · <span style={{ color: 'var(--text-eyebrow)' }}>{item.location}</span>
+          </p>
+
+          <ul
+            className="mt-7 flex list-disc flex-col gap-4 pl-5 text-[17.5px] leading-[1.72] lg:text-[18.5px]"
+            style={{ color: 'var(--text-body)' }}
+          >
+            {item.points.map((pt) => (
+              <li key={pt}>{renderHighlightedCopy(pt)}</li>
+            ))}
+          </ul>
+        </div>
+      </article>
+    </div>
+  );
+});
+
+interface ExperienceSectionProps {
+  readonly onScrollToPosition?: (top: number) => void;
+}
+
+export const ExperienceSection = memo(function ExperienceSection({
+  onScrollToPosition,
+}: ExperienceSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -39,9 +118,8 @@ export const ExperienceSection = memo(function ExperienceSection() {
           if (cards.length < 2) return;
 
           const totalSteps = cards.length - 1;
-          const rolodex = { pos: 0 };
 
-          // Flat reading plateau around each role so small scroll ticks never tilt or blur the active card
+          // Flat reading plateau around each role so small scroll ticks keep the active card crisp
           const plateauPos = (raw: number): number => {
             const clamped = Math.max(0, Math.min(totalSteps, raw));
             const base = Math.floor(clamped);
@@ -54,94 +132,126 @@ export const ExperienceSection = memo(function ExperienceSection() {
             return base + t * t * (3 - 2 * t);
           };
 
-          const applyRolodex = (rawPos: number) => {
-            const pos = plateauPos(rawPos);
-            cards.forEach((card, idx) => {
-              const delta = idx - pos; // -1 = above card receding, 0 = focused center, +1 = below card rising
-              const absD = Math.abs(delta);
-              const clamped = Math.max(-1.85, Math.min(1.85, delta));
+          const prevHidden = cards.map(() => false);
+          const prevZ = cards.map(() => '');
+          const prevPtr = cards.map(() => '');
 
-              const y = clamped * 295;
-              const rotateX = -clamped * 24;
-              const scale = Math.max(0.78, 1 - absD * 0.14);
+          const applyRolodex = (progress: number) => {
+            const clampedProgress = Math.max(0, Math.min(1, progress));
+            const pos = plateauPos(clampedProgress * totalSteps);
+
+            if (spineFillRef.current) {
+              spineFillRef.current.style.transform = `scaleY(${clampedProgress.toFixed(4)})`;
+            }
+
+            for (let idx = 0; idx < cards.length; idx++) {
+              const card = cards[idx];
+              const delta = idx - pos;
+              const absD = Math.abs(delta);
+
+              if (absD > 1.65) {
+                if (!prevHidden[idx]) {
+                  prevHidden[idx] = true;
+                  prevPtr[idx] = 'none';
+                  card.style.opacity = '0';
+                  card.style.visibility = 'hidden';
+                  card.style.pointerEvents = 'none';
+                }
+                continue;
+              }
+
+              const clamped = Math.max(-1.65, Math.min(1.65, delta));
+              const y = clamped * 380;
+              const rotateX = -clamped * 22;
+              const scale = Math.max(0.82, 1 - absD * 0.13);
               const opacity =
                 absD <= 1
                   ? 1 - Math.pow(absD, 1.35) * 0.72
-                  : Math.max(0, 0.28 * (1 - (absD - 1) / 0.5));
-              const blur = absD < 0.12 ? 0 : Math.min(2.0, (absD - 0.12) * 1.2);
+                  : Math.max(0, 0.28 * (1 - (absD - 1) / 0.55));
 
-              gsap.set(card, {
-                y,
-                rotateX,
-                scale,
-                opacity,
-                zIndex: Math.round(20 - absD * 6),
-                filter: blur > 0.05 ? `blur(${blur.toFixed(2)}px)` : 'none',
-                pointerEvents: absD < 1.25 ? 'auto' : 'none',
-              });
-            });
+              if (prevHidden[idx]) {
+                prevHidden[idx] = false;
+                card.style.visibility = 'visible';
+              }
+              const nextZ = String(Math.round(20 - absD * 6));
+              if (prevZ[idx] !== nextZ) {
+                prevZ[idx] = nextZ;
+                card.style.zIndex = nextZ;
+              }
+              const nextPtr = absD < 1.25 ? 'auto' : 'none';
+              if (prevPtr[idx] !== nextPtr) {
+                prevPtr[idx] = nextPtr;
+                card.style.pointerEvents = nextPtr;
+              }
+              card.style.opacity = opacity.toFixed(4);
+              card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) rotateX(${rotateX.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+            }
+
+            const nextIdx = Math.min(
+              cards.length - 1,
+              Math.max(0, Math.round(clampedProgress * totalSteps))
+            );
+            setActiveIndex((prev) => (prev === nextIdx ? prev : nextIdx));
           };
 
           applyRolodex(0);
 
-          const tl = gsap.timeline({
-            scrollTrigger: {
-              trigger: stageRef.current,
-              pin: true,
-              start: 'top top',
-              end: () => `+=${totalSteps * 540}`,
-              scrub: 0.55,
-              snap: {
-                snapTo: 1 / totalSteps,
-                duration: { min: 0.18, max: 0.4 },
-                delay: 0.14,
-                ease: 'power2.out',
-              },
-              invalidateOnRefresh: true,
-              onUpdate: (self) => {
-                const idx = Math.min(
-                  cards.length - 1,
-                  Math.max(0, Math.round(self.progress * totalSteps))
-                );
-                setActiveIndex((prev) => (prev === idx ? prev : idx));
-              },
+          const st = ScrollTrigger.create({
+            trigger: stageRef.current,
+            pin: true,
+            start: 'top top',
+            end: () => `+=${totalSteps * 520}`,
+            anticipatePin: 1,
+            refreshPriority: 1,
+            invalidateOnRefresh: true,
+            onToggle: (self) => {
+              const hint = self.isActive ? 'transform, opacity' : 'auto';
+              for (let i = 0; i < cards.length; i++) {
+                cards[i].style.willChange = hint;
+              }
             },
+            onUpdate: (self) => applyRolodex(self.progress),
+            onEnter: (self) => applyRolodex(self.progress),
+            onEnterBack: (self) => applyRolodex(self.progress),
+            onLeave: () => applyRolodex(1),
+            onLeaveBack: () => applyRolodex(0),
+            onRefresh: (self) => applyRolodex(self.progress),
           });
 
-          triggerRef.current = tl.scrollTrigger ?? null;
+          triggerRef.current = st;
 
-          tl.to(
-            rolodex,
-            {
-              pos: totalSteps,
-              duration: totalSteps,
-              ease: 'none',
-              onUpdate: () => applyRolodex(rolodex.pos),
-            },
-            0
-          );
-
-          if (spineFillRef.current) {
-            tl.fromTo(
-              spineFillRef.current,
-              { scaleY: 0 },
-              { scaleY: 1, duration: totalSteps, ease: 'none', transformOrigin: 'top center' },
-              0
-            );
-          }
+          return () => {
+            triggerRef.current = null;
+            st.kill();
+            for (let i = 0; i < cards.length; i++) {
+              cards[i].style.willChange = 'auto';
+              cards[i].style.transform = '';
+              cards[i].style.opacity = '';
+              cards[i].style.visibility = '';
+              cards[i].style.pointerEvents = '';
+              cards[i].style.zIndex = '';
+            }
+          };
         }
       );
     },
     { scope: sectionRef }
   );
 
-  const jumpToRole = (idx: number) => {
-    const st = triggerRef.current;
-    if (!st) return;
-    const totalSteps = Math.max(1, EXPERIENCE.length - 1);
-    const targetScroll = st.start + (st.end - st.start) * (idx / totalSteps);
-    window.scrollTo({ top: targetScroll, behavior: 'smooth' });
-  };
+  const jumpToRole = useCallback(
+    (idx: number) => {
+      const st = triggerRef.current;
+      if (!st) return;
+      const totalSteps = Math.max(1, EXPERIENCE.length - 1);
+      const targetScroll = st.start + (st.end - st.start) * (idx / totalSteps);
+      if (onScrollToPosition) {
+        onScrollToPosition(targetScroll);
+      } else {
+        window.scrollTo({ top: targetScroll, behavior: 'smooth' });
+      }
+    },
+    [onScrollToPosition]
+  );
 
   const activeNum = String(activeIndex + 1).padStart(2, '0');
   const totalNum = String(EXPERIENCE.length).padStart(2, '0');
@@ -150,18 +260,18 @@ export const ExperienceSection = memo(function ExperienceSection() {
     <section id="experience" ref={sectionRef} className="relative z-10 w-full">
       <div
         ref={stageRef}
-        className="mx-auto flex w-full max-w-[1320px] flex-col justify-center px-5 py-20 sm:px-10 lg:min-h-dvh lg:justify-center lg:py-8"
+        className="mx-auto flex w-full max-w-[1440px] flex-col justify-center px-5 py-14 sm:px-8 lg:min-h-dvh lg:justify-center lg:py-4"
       >
         <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-[640px]">
+          <div className="max-w-[660px]">
             <h2
-              className="font-editorial text-[42px] leading-[1.04] sm:text-[54px]"
+              className="font-editorial text-[44px] leading-[1.03] sm:text-[58px]"
               style={{ textShadow: 'var(--text-halo-strong)' }}
             >
               Professional Experience
             </h2>
             <p
-              className="mt-1.5 text-[15px] leading-relaxed"
+              className="mt-1.5 text-[15.5px] leading-relaxed"
               style={{ color: 'var(--text-secondary)', textShadow: 'var(--text-halo-strong)' }}
             >
               Full-time roles, engineering co-ops, and university work experience.
@@ -183,7 +293,7 @@ export const ExperienceSection = memo(function ExperienceSection() {
         </div>
 
         {/* Desktop Pinned 3D Rolodex Deck + Interactive Timeline Spine */}
-        <div className="hidden grid-cols-[235px_minmax(0,1fr)] items-center gap-7 lg:grid">
+        <div className="hidden grid-cols-[240px_minmax(0,1fr)] items-center gap-6 lg:grid">
           <div className="relative pl-6">
             <div
               aria-hidden="true"
@@ -195,6 +305,7 @@ export const ExperienceSection = memo(function ExperienceSection() {
                 className="h-full w-full rounded-full"
                 style={{
                   transform: 'scaleY(0)',
+                  transformOrigin: 'top center',
                   background:
                     'linear-gradient(180deg, var(--crimson-400) 0%, var(--ice-pure) 55%, var(--crimson-500) 100%)',
                   boxShadow: '0 0 12px rgba(255, 46, 76, 0.5)',
@@ -221,11 +332,11 @@ export const ExperienceSection = memo(function ExperienceSection() {
                   >
                     <span
                       aria-hidden="true"
-                      className="absolute top-1/2 -left-[22px] h-2.5 w-2.5 -translate-y-1/2 rounded-full border"
+                      className="absolute top-1/2 -left-[22px] h-[2px] -translate-y-1/2 rounded-[1px] transition-[width,background-color] duration-150"
                       style={{
-                        backgroundColor: isActive ? 'var(--crimson-400)' : 'var(--obsidian-900)',
-                        borderColor: isActive ? 'var(--ice-pure)' : 'var(--border-glass-default)',
-                        boxShadow: isActive ? '0 0 12px var(--crimson-400)' : 'none',
+                        width: isActive ? '14px' : '9px',
+                        backgroundColor: isActive ? 'var(--crimson-400)' : 'var(--border-glass-strong)',
+                        boxShadow: isActive ? '0 0 8px rgba(255, 46, 76, 0.5)' : 'none',
                       }}
                     />
                     <span
@@ -248,78 +359,24 @@ export const ExperienceSection = memo(function ExperienceSection() {
 
           <div
             ref={deckRef}
-            className="vertical-deck-fade relative flex h-[660px] w-full items-center overflow-hidden"
-            style={{ perspective: '1200px', transformStyle: 'preserve-3d' }}
+            className="relative flex h-[740px] w-full items-center overflow-hidden"
+            style={{ perspective: '1200px' }}
           >
-            {EXPERIENCE.map((item, idx) => {
-              const isCurrent = idx === 0;
-              const isFocused = idx === activeIndex;
-              return (
-                <div
-                  key={item.code}
-                  onClick={() => {
-                    if (!isFocused) jumpToRole(idx);
-                  }}
-                  className={`exp-deck-card absolute inset-x-0 px-1 will-change-[transform,opacity] ${
-                    isFocused ? '' : 'cursor-pointer'
-                  }`}
-                >
-                  <article
-                    className={`glass-panel rolodex-card-surface w-full rounded-2xl p-9 ${isCurrent ? 'experience-card-current' : ''}`}
-                  >
-                    <div className="flex flex-wrap items-baseline justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-3.5">
-                        <h3 className="text-[28px] leading-tight font-bold tracking-[-0.02em]">
-                          {item.role}
-                        </h3>
-                        {isCurrent && (
-                          <span
-                            className="inline-flex items-center gap-1.5 text-[13.5px] font-semibold"
-                            style={{ color: 'var(--crimson-300)' }}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className="current-dot-ping h-2 w-2 rounded-full"
-                              style={{ backgroundColor: 'var(--crimson-400)' }}
-                            />
-                            <span>Current Role</span>
-                          </span>
-                        )}
-                      </div>
-
-                      <span
-                        className="shrink-0 text-[15px] font-medium tabular-nums"
-                        style={{ color: isCurrent ? 'var(--ice-pure)' : 'var(--text-secondary)' }}
-                      >
-                        {item.period}
-                      </span>
-                    </div>
-
-                    <p
-                      className="mt-2 text-[16px] font-medium"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      {item.org} ·{' '}
-                      <span style={{ color: 'var(--text-eyebrow)' }}>{item.location}</span>
-                    </p>
-
-                    <ul
-                      className="mt-6 flex list-disc flex-col gap-3 pl-5 text-[16.5px] leading-[1.72]"
-                      style={{ color: 'var(--text-body)' }}
-                    >
-                      {item.points.map((pt) => (
-                        <li key={pt}>{renderHighlightedCopy(pt)}</li>
-                      ))}
-                    </ul>
-                  </article>
-                </div>
-              );
-            })}
+            {EXPERIENCE.map((item, idx) => (
+              <ExperienceRolodexCard
+                key={item.code}
+                item={item}
+                idx={idx}
+                isCurrent={idx === 0}
+                isFocused={idx === activeIndex}
+                onSelect={jumpToRole}
+              />
+            ))}
           </div>
         </div>
 
         {/* Mobile & Reduced-Motion Full Vertical Stack Fallback */}
-        <div className="relative flex flex-col gap-5 pl-6 lg:hidden">
+        <div className="relative flex flex-col gap-4 pl-6 lg:hidden">
           <div
             aria-hidden="true"
             className="absolute top-2 bottom-2 left-2 w-[2px] rounded-full"
@@ -338,11 +395,10 @@ export const ExperienceSection = memo(function ExperienceSection() {
               >
                 <span
                   aria-hidden="true"
-                  className="absolute top-8 -left-[22px] h-3.5 w-3.5 rounded-full border"
+                  className="absolute top-8 -left-[22px] h-[2px] rounded-[1px]"
                   style={{
-                    backgroundColor: isCurrent ? 'var(--crimson-400)' : 'var(--obsidian-800)',
-                    borderColor: 'var(--ice-pure)',
-                    boxShadow: isCurrent ? '0 0 12px var(--crimson-400)' : 'none',
+                    width: isCurrent ? '14px' : '9px',
+                    backgroundColor: isCurrent ? 'var(--crimson-400)' : 'var(--ice-pure)',
                   }}
                 />
                 <div className="flex flex-col justify-between gap-1.5 sm:flex-row sm:items-baseline">
@@ -350,15 +406,14 @@ export const ExperienceSection = memo(function ExperienceSection() {
                     <h3 className="text-[20px] font-bold tracking-[-0.015em]">{item.role}</h3>
                     {isCurrent && (
                       <span
-                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold"
-                        style={{ color: 'var(--crimson-300)' }}
+                        className="inline-flex items-center rounded-md border px-2 py-0.5 text-[11.5px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--accent-subtle)',
+                          borderColor: 'var(--accent-border)',
+                          color: 'var(--crimson-300)',
+                        }}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="current-dot-ping h-2 w-2 rounded-full"
-                          style={{ backgroundColor: 'var(--crimson-400)' }}
-                        />
-                        <span>Current Role</span>
+                        Current Role
                       </span>
                     )}
                   </div>

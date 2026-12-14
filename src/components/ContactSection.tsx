@@ -17,17 +17,17 @@ export function ContactSection({
   return (
     <section
       id="contact"
-      className="relative z-10 mx-auto w-full max-w-[1220px] px-5 py-24 sm:px-10"
+      className="relative z-10 mx-auto w-full max-w-[1380px] px-5 py-14 sm:px-10 sm:py-16"
     >
-      <div className="mb-10 max-w-[680px]">
+      <div className="mb-6 max-w-[700px]">
         <h2
-          className="font-editorial text-[42px] leading-[1.04] sm:text-[56px]"
+          className="font-editorial text-[44px] leading-[1.04] sm:text-[58px]"
           style={{ textShadow: 'var(--text-halo-strong)' }}
         >
           Get in Touch
         </h2>
         <p
-          className="mt-2 text-[15px] leading-relaxed"
+          className="mt-2 text-[16px] leading-relaxed"
           style={{ color: 'var(--text-secondary)', textShadow: 'var(--text-halo-strong)' }}
         >
           Open to full-time software engineering and IT infrastructure roles, technical
@@ -35,7 +35,7 @@ export function ContactSection({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-7 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <DirectChannelsCard
           onCopyEmail={onCopyEmail}
           onCopyPhone={onCopyPhone}

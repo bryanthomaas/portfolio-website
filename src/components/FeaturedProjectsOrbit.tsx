@@ -17,11 +17,19 @@ const CATEGORY_FILTERS: readonly { readonly id: CategoryFilter; readonly label: 
   { id: 'hardware-rf', label: 'Embedded & RF' },
 ];
 
-export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
+interface FeaturedProjectsOrbitProps {
+  readonly onScrollImmediate?: (top: number) => void;
+}
+
+export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit({
+  onScrollImmediate,
+}: FeaturedProjectsOrbitProps) {
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
   const sectionRef = useRef<HTMLElement>(null);
   const pinStageRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<ScrollTrigger | null>(null);
+  const pendingAnchorRef = useRef(false);
   const hasMountedRef = useRef(false);
 
   const visibleProjects = useMemo(() => {
@@ -29,41 +37,81 @@ export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
     return PROJECTS.filter((p) => p.categories.includes(selectedCategory));
   }, [selectedCategory]);
 
+  const handleSelectCategory = (nextCat: CategoryFilter) => {
+    if (nextCat === selectedCategory) return;
+
+    // Re-anchor scroll to the start of #projects before changing pin spacer height so downstream sections never collide
+    const st = triggerRef.current;
+    const anchorTop =
+      st !== null
+        ? st.start
+        : sectionRef.current
+          ? Math.max(0, window.scrollY + sectionRef.current.getBoundingClientRect().top)
+          : window.scrollY;
+
+    pendingAnchorRef.current = true;
+    if (window.scrollY > anchorTop + 2) {
+      if (onScrollImmediate) onScrollImmediate(anchorTop);
+      else window.scrollTo({ top: anchorTop, behavior: 'auto' });
+    }
+    setSelectedCategory(nextCat);
+  };
+
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
+      let cachedCards: HTMLElement[] = [];
+      let cachedCenters: number[] = [];
+      let cachedVw = window.innerWidth;
+
+      const rebuildCardMetrics = () => {
+        if (!railRef.current) return;
+        cachedVw = window.innerWidth;
+        cachedCards = Array.from(railRef.current.querySelectorAll<HTMLElement>('.project-orbit-card'));
+        cachedCenters = cachedCards.map((card) => card.offsetLeft + card.offsetWidth * 0.5);
+      };
+
+      const resetCardsFlat = () => {
+        if (!railRef.current) return;
+        gsap.set(railRef.current, { clearProps: 'transform' });
+        const cards = railRef.current.querySelectorAll<HTMLElement>('.project-orbit-card');
+        for (let i = 0; i < cards.length; i++) {
+          cards[i].style.opacity = '1';
+          cards[i].style.transform = 'none';
+          cards[i].style.willChange = 'auto';
+        }
+      };
 
       const updateSpotlight = () => {
-        if (!railRef.current) return;
-        const vw = window.innerWidth;
-        const cards = railRef.current.querySelectorAll<HTMLElement>('.project-orbit-card');
+        if (!railRef.current || cachedCards.length === 0) return;
+        const vw = cachedVw;
         if (vw < 1024) {
-          for (let i = 0; i < cards.length; i++) {
-            cards[i].style.opacity = '1';
-            cards[i].style.transform = 'none';
+          for (let i = 0; i < cachedCards.length; i++) {
+            cachedCards[i].style.opacity = '1';
+            cachedCards[i].style.transform = 'none';
           }
           return;
         }
 
+        const railX = Number(gsap.getProperty(railRef.current, 'x')) || 0;
         const viewportCenter = vw * 0.5;
         const innerFocusRadius = vw * 0.19;
         const outerFadeRadius = vw * 0.48;
         const fadeSpan = Math.max(1, outerFadeRadius - innerFocusRadius);
 
-        // Batch reads before writes so ScrollTrigger ticks never thrash layout
-        const rects = Array.from(cards, (card) => card.getBoundingClientRect());
-        for (let i = 0; i < cards.length; i++) {
-          const rect = rects[i];
-          const cardCenter = rect.left + rect.width * 0.5;
+        for (let i = 0; i < cachedCards.length; i++) {
+          const cardCenter = cachedCenters[i] + railX;
           const distFromCenter = Math.abs(cardCenter - viewportCenter);
           const norm = Math.max(0, Math.min(1, (distFromCenter - innerFocusRadius) / fadeSpan));
           const eased = 1 - norm * norm * (3 - 2 * norm);
           const alpha = 0.08 + 0.92 * eased;
           const scale = 0.91 + 0.09 * eased;
-          cards[i].style.opacity = alpha.toFixed(3);
-          cards[i].style.transform = `scale(${scale.toFixed(4)})`;
+          cachedCards[i].style.opacity = alpha.toFixed(3);
+          cachedCards[i].style.transform = `scale(${scale.toFixed(4)})`;
         }
       };
+
+      triggerRef.current = null;
 
       mm.add(
         {
@@ -77,14 +125,7 @@ export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
           };
 
           if (!isDesktop || !noReduced || !pinStageRef.current || !railRef.current) {
-            if (railRef.current) {
-              gsap.set(railRef.current, { clearProps: 'transform' });
-              const cards = railRef.current.querySelectorAll<HTMLElement>('.project-orbit-card');
-              for (let i = 0; i < cards.length; i++) {
-                cards[i].style.opacity = '1';
-                cards[i].style.transform = 'none';
-              }
-            }
+            resetCardsFlat();
             return;
           }
 
@@ -93,13 +134,14 @@ export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
             return Math.max(0, railRef.current.scrollWidth - window.innerWidth);
           };
 
-          if (getHorizontalDistance() <= 40) {
-            gsap.set(railRef.current, { x: 0 });
-            updateSpotlight();
+          if (visibleProjects.length <= 1 || getHorizontalDistance() <= 40) {
+            resetCardsFlat();
             return;
           }
 
-          gsap.to(railRef.current, {
+          rebuildCardMetrics();
+
+          const tween = gsap.to(railRef.current, {
             x: () => -getHorizontalDistance(),
             ease: 'none',
             scrollTrigger: {
@@ -107,19 +149,49 @@ export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
               pin: true,
               start: 'top top',
               end: () => `+=${Math.max(1600, getHorizontalDistance() * 1.4)}`,
-              scrub: 0.75,
+              scrub: true,
+              refreshPriority: 2,
               invalidateOnRefresh: true,
+              onToggle: (self) => {
+                const hint = self.isActive ? 'transform, opacity' : 'auto';
+                for (let i = 0; i < cachedCards.length; i++) {
+                  cachedCards[i].style.willChange = hint;
+                }
+              },
               onUpdate: updateSpotlight,
-              onRefresh: updateSpotlight,
+              onRefresh: () => {
+                rebuildCardMetrics();
+                updateSpotlight();
+              },
             },
           });
 
+          triggerRef.current = tween.scrollTrigger ?? null;
           window.requestAnimationFrame(updateSpotlight);
+
+          return () => {
+            triggerRef.current = null;
+          };
         }
       );
 
       if (hasMountedRef.current) {
-        window.requestAnimationFrame(() => ScrollTrigger.refresh());
+        // Sort by refreshPriority (sandbox 3 -> projects 2 -> experience 1) before refreshing downstream pins
+        ScrollTrigger.sort();
+        ScrollTrigger.refresh(true);
+        if (pendingAnchorRef.current && sectionRef.current) {
+          pendingAnchorRef.current = false;
+          const activeTrigger = triggerRef.current as ScrollTrigger | null;
+          const settledTop =
+            activeTrigger !== null
+              ? activeTrigger.start
+              : Math.max(0, window.scrollY + sectionRef.current.getBoundingClientRect().top);
+          if (Math.abs(window.scrollY - settledTop) > 4) {
+            if (onScrollImmediate) onScrollImmediate(settledTop);
+            else window.scrollTo({ top: settledTop, behavior: 'auto' });
+          }
+          ScrollTrigger.update();
+        }
       } else {
         hasMountedRef.current = true;
       }
@@ -127,22 +199,24 @@ export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
     { scope: sectionRef, dependencies: [selectedCategory], revertOnUpdate: true }
   );
 
+  const isSingleCard = visibleProjects.length <= 1;
+
   return (
     <section id="projects" ref={sectionRef} className="relative z-10 w-full">
       <div
         ref={pinStageRef}
-        className="flex min-h-[100svh] w-full flex-col justify-center py-16 lg:min-h-dvh lg:justify-start lg:pt-[84px] lg:pb-4"
+        className="flex min-h-[100svh] w-full flex-col justify-center py-12 lg:min-h-dvh lg:justify-start lg:pt-[74px] lg:pb-4"
       >
-        <div className="mx-auto mb-3.5 flex w-full max-w-[1220px] flex-col justify-between gap-3 px-5 sm:px-10 lg:flex-row lg:items-end">
-          <div className="max-w-[640px]">
+        <div className="mx-auto mb-3.5 flex w-full max-w-[1380px] flex-col justify-between gap-3 px-5 sm:px-10 lg:flex-row lg:items-end">
+          <div className="max-w-[700px]">
             <h2
-              className="font-editorial text-[40px] leading-[1.02] sm:text-[48px]"
+              className="font-editorial text-[44px] leading-[1.02] sm:text-[58px]"
               style={{ textShadow: 'var(--text-halo-strong)' }}
             >
               Featured Projects
             </h2>
             <p
-              className="mt-1 text-[14.5px] leading-relaxed"
+              className="mt-1.5 text-[15.5px] leading-relaxed"
               style={{ color: 'var(--text-secondary)', textShadow: 'var(--text-halo-strong)' }}
             >
               Open-source apps, developer tools, and hardware research from my GitHub.
@@ -159,7 +233,7 @@ export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
                 key={cat.id}
                 type="button"
                 aria-pressed={selectedCategory === cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
+                onClick={() => handleSelectCategory(cat.id)}
                 className="filter-pill"
               >
                 {cat.label}
@@ -168,10 +242,14 @@ export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
           </div>
         </div>
 
-        <div className="horizontal-edge-fade w-full">
+        <div className="w-full overflow-x-clip">
           <div
             ref={railRef}
-            className="mx-auto flex w-full max-w-[1220px] flex-col gap-6 px-5 sm:px-10 lg:mx-0 lg:w-max lg:max-w-none lg:flex-row lg:items-stretch lg:px-[max(8vw,calc((100vw-760px)/2))]"
+            className={
+              isSingleCard
+                ? 'mx-auto flex w-full max-w-[1380px] flex-col items-center gap-5 px-5 sm:px-10'
+                : 'mx-auto flex w-full max-w-[1380px] flex-col gap-5 px-5 sm:px-10 lg:mx-0 lg:w-max lg:max-w-none lg:flex-row lg:items-stretch lg:px-[max(6vw,calc((100vw-880px)/2))]'
+            }
           >
             {visibleProjects.map((project) => (
               <ProjectOrbitCard key={project.id} project={project} />

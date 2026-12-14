@@ -6,28 +6,28 @@ export function EducationSection() {
   return (
     <section
       id="education"
-      className="relative z-10 mx-auto w-full max-w-[1220px] px-5 py-24 sm:px-10"
+      className="relative z-10 mx-auto w-full max-w-[1380px] px-5 py-14 sm:px-10 sm:py-16"
     >
-      <div className="mb-10 max-w-[620px]">
+      <div className="mb-6 max-w-[680px]">
         <h2
-          className="font-editorial text-[42px] leading-[1.04] sm:text-[56px]"
+          className="font-editorial text-[44px] leading-[1.04] sm:text-[58px]"
           style={{ textShadow: 'var(--text-halo-strong)' }}
         >
           Education
         </h2>
         <p
-          className="mt-2 text-[15.5px] leading-relaxed"
+          className="mt-2 text-[16px] leading-relaxed"
           style={{ color: 'var(--text-secondary)', textShadow: 'var(--text-halo-strong)' }}
         >
           Academic background and verified degree credentials.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {EDUCATION.map((entry) => (
           <article
             key={entry.code}
-            className="glass-panel flex flex-col justify-between p-6 sm:p-8"
+            className="glass-panel flex flex-col justify-between p-7 sm:p-9"
           >
             <div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -59,12 +59,12 @@ export function EducationSection() {
                 </span>
               </div>
 
-              <h3 className="mt-4 text-[21px] leading-snug font-bold tracking-[-0.015em]">
+              <h3 className="mt-4 text-[24px] leading-snug font-bold tracking-[-0.015em] sm:text-[26px]">
                 {entry.degree}
               </h3>
 
               <p
-                className="mt-1.5 text-[14.25px] font-medium"
+                className="mt-1.5 text-[15.5px] font-medium"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {entry.institution} ·{' '}
@@ -103,7 +103,7 @@ export function EducationSection() {
               )}
 
               <ul
-                className="mt-5 flex list-disc flex-col gap-2.5 pl-4 text-[14.5px] leading-[1.68]"
+                className="mt-5 flex list-disc flex-col gap-2.5 pl-4 text-[16px] leading-[1.68]"
                 style={{ color: 'var(--text-body)' }}
               >
                 {entry.points.map((pt) => (

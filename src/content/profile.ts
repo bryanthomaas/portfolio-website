@@ -3,7 +3,6 @@ import type { InquiryTopicId } from '../lib/validation';
 export interface ProfileConfig {
   readonly name: string;
   readonly roleSubtitle: string;
-  readonly navSubtitle: string;
   readonly headline: string;
   readonly bio: string;
   readonly avatarUrl: string;
@@ -21,7 +20,6 @@ export interface ProfileConfig {
   readonly resumePdfUrl: string;
   readonly resumePdfFilename: string;
   readonly resumeHeadline: string;
-  readonly footerLabel: string;
   readonly credentialId: string;
   readonly ceDiplomaUrl: string;
 }
@@ -29,9 +27,8 @@ export interface ProfileConfig {
 export const PROFILE: ProfileConfig = {
   name: 'Bryan Thomas',
   roleSubtitle: 'Computer Engineer & Full-Stack Systems Developer',
-  navSubtitle: 'Computer Engineer · Full-Stack Systems',
   headline: 'I build full-stack web apps, developer tools, and reliable backend systems.',
-  bio: "I'm a Computer Engineering graduate from the University of Cincinnati (3.47 GPA). I enjoy building practical software, from a tool that auto-documents GitHub repositories using the Gemini API to a double-entry personal finance app. Right now, I work as a Service Desk Analyst at Encore Technologies, troubleshooting Windows systems, Azure, and Active Directory.",
+  bio: "I'm a Computer Engineering graduate from the University of Cincinnati. I enjoy building practical software, from a tool that auto-documents GitHub repositories using the Gemini API to a double-entry personal finance app. Right now, I work as a Service Desk Analyst at Encore Technologies, troubleshooting Windows systems, Azure, and Active Directory.",
   avatarUrl: 'https://avatars.githubusercontent.com/u/157053252?v=4&s=256',
   avatarFallback: '/images/bryan-avatar.jpg',
   portraitUrl: '/images/bryan-avatar.jpg',
@@ -47,8 +44,7 @@ export const PROFILE: ProfileConfig = {
   resumePdfUrl: '/Bryan_Thomas_Resume.pdf',
   resumePdfFilename: 'Bryan_Thomas_Resume.pdf',
   resumeHeadline:
-    'B.S. in Computer Engineering @ University of Cincinnati (GPA: 3.47) · Full-Stack Systems & AI Developer',
-  footerLabel: 'Bryan Thomas · Computer Engineer · Software Developer',
+    'B.S. in Computer Engineering @ University of Cincinnati · Full-Stack Systems & AI Developer',
   credentialId: '2680-FYHK-B9SQ',
   ceDiplomaUrl:
     'https://www.uc.edu/about/registrar/transcripts-diplomas-verifications/diplomas/cecredential/cecredential-validation.html',

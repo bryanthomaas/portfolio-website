@@ -85,6 +85,7 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       motionRef.current.meadowReady = true;
       return;
     }
+    const crimsonEmberFill = 'rgb(255, 26, 64)';
 
     let cancelled = false;
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
@@ -168,8 +169,6 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
     let rafId = 0;
     let lastNow = performance.now();
     let lastDrawNow = 0;
-    let lastScrollSeen = motionRef.current.scrollProgress;
-    let activeUntilNow = 0;
     let windTime = 0;
     let smoothExit = Math.max(0, motionRef.current.introMeadowHide);
     let wasBlank = true;
@@ -226,13 +225,8 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       const state = motionRef.current;
       if (state.introVeilOpaque) return;
 
-      if (Math.abs(state.scrollProgress - lastScrollSeen) > 0.0002) {
-        lastScrollSeen = state.scrollProgress;
-        activeUntilNow = now + 280;
-      }
-
-      const isActiveMotion = state.introMeadowHide > 0.01 || now < activeUntilNow;
-      const minIntervalMs = isActiveMotion ? 16.5 : isCoarse ? 44 : 34;
+      // Steady ~28fps desktop / ~22fps mobile cap so meadow never competes with hardware scroll
+      const minIntervalMs = isCoarse ? 46 : 36;
       if (now - lastDrawNow < minIntervalMs) {
         return;
       }
@@ -248,11 +242,15 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       smoothExit += (targetExit - smoothExit) * (1 - Math.exp(-dt * 6.5));
 
       const shouldDrawMeadow = smoothExit < 0.992 && featheredPlate !== null;
-      // Pause full-screen 2D canvas draws completely once scrolled past the hero meadow
+      // Truly halt the rAF loop once scrolled past the hero meadow; wake it only on scroll back
       if (!shouldDrawMeadow) {
         if (!wasBlank) {
           ctx.clearRect(0, 0, width, height);
           wasBlank = true;
+        }
+        if (targetExit >= 0.992 && state.introMeadowHide < 0.01) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
         }
         return;
       }
@@ -431,7 +429,7 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
         ctx.translate(e.x, e.y);
         ctx.rotate(e.spin);
         ctx.globalAlpha = e.alpha;
-        ctx.fillStyle = e.isCrimson ? 'rgb(255, 46, 76)' : 'rgb(233, 241, 252)';
+        ctx.fillStyle = e.isCrimson ? crimsonEmberFill : 'rgb(233, 241, 252)';
         ctx.beginPath();
         if (e.isCrimson) {
           ctx.ellipse(0, 0, e.size * 1.35, e.size * 0.68, 0.3, 0, Math.PI * 2);
@@ -443,11 +441,26 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       }
     };
 
+    const wakeLoopIfNeeded = () => {
+      if (cancelled || document.hidden || rafId !== 0) return;
+      const st = motionRef.current;
+      if (st.scrollProgress < 0.16 || st.introMeadowHide > 0.01) {
+        lastNow = performance.now();
+        lastDrawNow = 0;
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+
+    window.addEventListener('scroll', wakeLoopIfNeeded, { passive: true });
+    document.addEventListener('visibilitychange', wakeLoopIfNeeded);
+
     rafId = window.requestAnimationFrame(render);
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', wakeLoopIfNeeded);
+      document.removeEventListener('visibilitychange', wakeLoopIfNeeded);
     };
   }, [motionRef]);
 

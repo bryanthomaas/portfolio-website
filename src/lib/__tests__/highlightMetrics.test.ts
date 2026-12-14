@@ -11,8 +11,8 @@ describe('renderHighlightedCopy', () => {
   });
 
   it('highlights genuine measurable impact metrics cleanly', () => {
-    const bio = 'Computer Engineering graduate from the University of Cincinnati (3.47 GPA).';
-    const rendered = renderHighlightedCopy(bio);
+    const sample = 'Tested on 50+ repos in under 2.5 minutes on average.';
+    const rendered = renderHighlightedCopy(sample);
     expect(Array.isArray(rendered)).toBe(true);
 
     const perf = 'Evaluates C(9, 4) = 126 team splits in < 1ms and saves roughly 85% time.';

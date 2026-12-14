@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -9,6 +9,9 @@ import AlgoSandbox3D from './AlgoSandbox3D';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
+const HERO_NAME_WORDS = PROFILE.name.split(/\s+/);
+const HERO_BIO_NODES = renderHighlightedCopy(PROFILE.bio);
+
 interface HeroOverviewSectionProps {
   readonly uiVisible: boolean;
   readonly onNavigate: (selector: string) => void;
@@ -17,38 +20,53 @@ interface HeroOverviewSectionProps {
 export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const heroCopyRef = useRef<HTMLDivElement>(null);
+  const scrollCueRef = useRef<HTMLButtonElement>(null);
   const sandboxPinRef = useRef<HTMLDivElement>(null);
   const dwellFillRef = useRef<HTMLDivElement>(null);
-  const [hasScrolled, setHasScrolled] = useState(false);
 
   useEffect(() => {
+    let lastScrolled = false;
     const onScroll = () => {
       const scrolled = window.scrollY > 40;
-      setHasScrolled((prev) => (prev === scrolled ? prev : scrolled));
+      if (scrolled === lastScrolled) return;
+      lastScrolled = scrolled;
+      scrollCueRef.current?.classList.toggle('is-hidden', scrolled);
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Smooth Hero entrance choreography once the blazing black-hole intro finishes
+  // Choreographed non-uniform Hero entrance once the intro veil lifts
   useGSAP(
     () => {
       if (!heroCopyRef.current) return;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const rule = heroCopyRef.current.querySelector<HTMLElement>('.hero-kicker-rule');
-      const title = heroCopyRef.current.querySelector<HTMLElement>('.hero-reveal-line');
-      const items = gsap.utils.toArray<HTMLElement>('.hero-fade-item', heroCopyRef.current);
+      const kickerLabel = heroCopyRef.current.querySelector<HTMLElement>('.hero-kicker-label');
+      const titleWords = gsap.utils.toArray<HTMLElement>('.hero-title-word', heroCopyRef.current);
+      const headline = heroCopyRef.current.querySelector<HTMLElement>('.hero-headline');
+      const bio = heroCopyRef.current.querySelector<HTMLElement>('.hero-bio');
+      const ctas = gsap.utils.toArray<HTMLElement>('.hero-cta-btn', heroCopyRef.current);
       const cue = heroCopyRef.current.querySelector<HTMLElement>('.scroll-cue-btn');
-      const animTargets = [title, ...items].filter(Boolean) as HTMLElement[];
+      const animTargets = [
+        kickerLabel,
+        ...titleWords,
+        headline,
+        bio,
+        ...ctas,
+      ].filter(Boolean) as HTMLElement[];
 
       if (!uiVisible) {
-        // Keep opacity at 0.001 (invisible in 8-bit) while behind the black intro veil so Chrome pre-rasterizes
-        // the 132px display heading, shadows, and button backdrop layers before the reveal frame.
+        // Keep opacity at 0.001 (invisible in 8-bit) behind the intro veil so Chrome pre-rasterizes
+        // the display heading, shadows, and button surfaces before the reveal frame.
         gsap.set(heroCopyRef.current, { opacity: 1, pointerEvents: 'none' });
         gsap.set(animTargets, { opacity: 0.001, willChange: 'transform, opacity' });
-        if (title) gsap.set(title, { y: 26 });
-        gsap.set(items, { y: 16 });
+        if (kickerLabel) gsap.set(kickerLabel, { y: 10 });
+        if (titleWords.length) gsap.set(titleWords, { y: 32 });
+        if (headline) gsap.set(headline, { y: 22 });
+        if (bio) gsap.set(bio, { y: 16 });
+        if (ctas.length) gsap.set(ctas, { y: 12 });
         if (rule) gsap.set(rule, { scaleX: 0.001, transformOrigin: 'center center', willChange: 'transform' });
         if (cue) gsap.set(cue, { opacity: 0.001 });
         return;
@@ -58,7 +76,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
         gsap.set(heroCopyRef.current, { opacity: 1, pointerEvents: 'auto' });
         gsap.set(animTargets, { opacity: 1, y: 0, clearProps: 'willChange' });
         if (cue) gsap.set(cue, { opacity: 1 });
-        if (rule) gsap.set(rule, { scaleX: 1, transformOrigin: 'center center' });
+        if (rule) gsap.set(rule, { scaleX: 1, transformOrigin: 'center center', clearProps: 'willChange' });
         return;
       }
 
@@ -71,14 +89,31 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
         },
       });
       if (rule) {
-        tl.to(rule, { scaleX: 1, duration: 0.52, ease: 'power3.out' }, 0);
+        tl.to(rule, { scaleX: 1, duration: 0.44, ease: 'power3.out' }, 0);
       }
-      if (title) {
-        tl.to(title, { y: 0, opacity: 1, duration: 0.68, ease: 'power3.out' }, 0.06);
+      if (kickerLabel) {
+        tl.to(kickerLabel, { y: 0, opacity: 1, duration: 0.44, ease: 'power3.out' }, 0);
       }
-      tl.to(items, { y: 0, opacity: 1, duration: 0.56, stagger: 0.07, ease: 'power2.out' }, 0.14);
+      if (titleWords[0]) {
+        tl.to(titleWords[0], { y: 0, opacity: 1, duration: 0.62, ease: 'power3.out' }, 0.08);
+      }
+      if (titleWords[1]) {
+        tl.to(titleWords[1], { y: 0, opacity: 1, duration: 0.62, ease: 'power3.out' }, 0.165);
+      }
+      if (titleWords.length > 2) {
+        tl.to(titleWords.slice(2), { y: 0, opacity: 1, duration: 0.62, stagger: 0.085, ease: 'power3.out' }, 0.25);
+      }
+      if (headline) {
+        tl.to(headline, { y: 0, opacity: 1, duration: 0.54, ease: 'power3.out' }, 0.28);
+      }
+      if (bio) {
+        tl.to(bio, { y: 0, opacity: 1, duration: 0.5, ease: 'power2.out' }, 0.37);
+      }
+      if (ctas.length) {
+        tl.to(ctas, { y: 0, opacity: 1, duration: 0.44, stagger: 0.045, ease: 'power2.out' }, 0.45);
+      }
       if (cue) {
-        tl.to(cue, { opacity: 1, duration: 0.45, ease: 'power2.out' }, 0.34);
+        tl.to(cue, { opacity: 1, duration: 0.4, ease: 'power2.out' }, 0.59);
       }
     },
     { scope: sectionRef, dependencies: [uiVisible] }
@@ -106,7 +141,8 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
               pin: true,
               start: 'center center',
               end: '+=650',
-              scrub: 0.35,
+              scrub: true,
+              refreshPriority: 3,
               invalidateOnRefresh: true,
             },
           });
@@ -128,13 +164,13 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
     <section id="hero" ref={sectionRef} className="relative z-10 w-full">
       <div
         ref={heroCopyRef}
-        className="relative mx-auto flex min-h-[100svh] w-full max-w-[1040px] flex-col items-center justify-center px-5 pt-24 pb-[19svh] text-center sm:pt-28 sm:pb-[22svh]"
+        className="relative mx-auto flex min-h-[100svh] w-full max-w-[1180px] flex-col items-center justify-center px-5 pt-22 pb-[16svh] text-center sm:pt-24 sm:pb-[18svh]"
       >
         <div className="flex flex-col items-center">
-          <div className="hero-fade-item hero-kicker flex flex-col items-center gap-2.5">
+          <div className="hero-kicker flex flex-col items-center gap-2.5">
             <span className="hero-kicker-rule" aria-hidden="true" />
             <span
-              className="text-[13px] font-medium tracking-[0.01em] sm:text-[13.5px]"
+              className="hero-kicker-label text-[14px] font-medium tracking-[0.01em] sm:text-[15.5px]"
               style={{
                 color: 'var(--ice-100)',
                 textShadow: 'var(--text-halo-meta)',
@@ -145,17 +181,24 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
           </div>
 
           <h1
-            className="hero-reveal-line font-editorial mt-4 text-[54px] leading-[0.96] tracking-[-0.03em] sm:mt-5 sm:text-[96px] md:text-[116px] lg:text-[132px]"
+            className="font-editorial mt-4 flex flex-wrap items-baseline justify-center gap-x-[0.26em] text-[60px] leading-[0.94] tracking-[-0.03em] sm:mt-5 sm:text-[108px] md:text-[132px] lg:text-[156px]"
             style={{
               color: 'var(--text-primary)',
               textShadow: 'var(--text-halo-strong)',
             }}
           >
-            {PROFILE.name}
+            {HERO_NAME_WORDS.map((word, index) => (
+              <span
+                key={`${word}-${index}`}
+                className="inline-block overflow-hidden py-[0.08em] -my-[0.08em] px-[0.04em] -mx-[0.04em]"
+              >
+                <span className="hero-title-word inline-block">{word}</span>
+              </span>
+            ))}
           </h1>
 
           <h2
-            className="hero-fade-item mt-4 max-w-[840px] text-[19px] leading-[1.3] font-semibold tracking-[-0.02em] sm:mt-5 sm:text-[28px] lg:text-[32px]"
+            className="hero-headline mt-4 max-w-[960px] text-[22px] leading-[1.24] font-semibold tracking-[-0.022em] sm:mt-5 sm:text-[32px] lg:text-[38px]"
             style={{
               color: 'var(--text-primary)',
               textShadow: 'var(--text-halo-strong)',
@@ -165,23 +208,23 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
           </h2>
 
           <p
-            className="hero-fade-item mt-4 max-w-[660px] text-[15px] leading-[1.66] sm:mt-5 sm:text-[17px] sm:leading-[1.7]"
+            className="hero-bio mt-4 max-w-[760px] text-[16px] leading-[1.68] sm:mt-5 sm:text-[18.5px] lg:text-[19.5px]"
             style={{
               color: 'var(--text-body)',
               textShadow: 'var(--text-halo-strong)',
             }}
           >
-            {renderHighlightedCopy(PROFILE.bio)}
+            {HERO_BIO_NODES}
           </p>
 
-          <div className="hero-fade-item mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:mt-9 sm:gap-3">
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:mt-8 sm:gap-3">
             <a
               href="#projects"
               onClick={(e) => {
                 e.preventDefault();
                 onNavigate('#projects');
               }}
-              className="btn btn-primary"
+              className="hero-cta-btn btn btn-primary"
             >
               View Projects
             </a>
@@ -191,7 +234,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
               target="_blank"
               rel="noopener noreferrer"
               download={PROFILE.resumePdfFilename}
-              className="btn btn-surface"
+              className="hero-cta-btn btn btn-surface"
             >
               Download Resume ↓
             </a>
@@ -201,7 +244,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
               target="_blank"
               rel="noopener noreferrer"
               aria-label="GitHub profile"
-              className="btn btn-surface"
+              className="hero-cta-btn btn btn-surface"
             >
               GitHub
             </a>
@@ -211,7 +254,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
               target="_blank"
               rel="noopener noreferrer"
               aria-label="LinkedIn profile"
-              className="btn btn-surface"
+              className="hero-cta-btn btn btn-surface"
             >
               LinkedIn
             </a>
@@ -219,10 +262,11 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
         </div>
 
         <button
+          ref={scrollCueRef}
           type="button"
           onClick={() => onNavigate('#sandbox')}
           aria-label="Scroll down to explore"
-          className={`scroll-cue-btn ${hasScrolled ? 'is-hidden' : ''}`}
+          className="scroll-cue-btn"
         >
           <span className="scroll-cue-pill">
             <span>Scroll to explore</span>
@@ -234,14 +278,14 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
         </button>
       </div>
 
-      {/* Enlarged 3D Pathfinding Sandbox with gentle GSAP pin dwell */}
-      <div id="sandbox" className="mx-auto w-full max-w-[1260px] px-3.5 py-8 sm:px-8 sm:py-10 lg:py-16">
+      {/* Full-width, compact-height 3D Pathfinding Sandbox with gentle GSAP pin dwell */}
+      <div id="sandbox" className="mx-auto w-full max-w-[1380px] px-3.5 py-5 sm:px-8 sm:py-6 lg:py-8">
         <div ref={sandboxPinRef} className="w-full">
-          <div className="glass-panel p-4 sm:p-8">
+          <div className="glass-panel p-3.5 sm:p-5">
             <AlgoSandbox3D />
 
             <div
-              className="mt-5 hidden items-center justify-between gap-4 pt-3.5 lg:flex"
+              className="mt-3 hidden items-center justify-between gap-4 pt-2.5 lg:flex"
               style={{ borderTop: '1px solid var(--border-glass-subtle)' }}
             >
               <div className="flex flex-1 items-center gap-3">

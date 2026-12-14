@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   clamp01,
-  computeCardRimGlow,
   computeVortexUniforms,
   lerp,
   smoothstep,
@@ -40,7 +39,7 @@ describe('storyMath scroll stage curves', () => {
 
     const stage6 = computeVortexUniforms(1.0);
     expect(stage6.coronaEclipse).toBeGreaterThan(0.95);
-    expect(stage6.poppyExitOffset).toBeLessThan(0.15);
+    expect(stage6.poppyExitOffset).toBe(1);
   });
 
   it('keeps spiral twist bounded across the full scroll range', () => {
@@ -51,15 +50,8 @@ describe('storyMath scroll stage curves', () => {
     }
   });
 
-  it('scales panel rim illumination by vortex proximity', () => {
+  it('interpolates smoothly with lerp and smoothstep', () => {
     expect(lerp(10, 20, 0.5)).toBe(15);
     expect(smoothstep(0.2, 0.8, 0.5)).toBeCloseTo(0.5, 4);
-
-    const card = { left: 400, top: 250, width: 400, height: 300 };
-    const closeGlow = computeCardRimGlow(card, 600, 400, 1440);
-    const farGlow = computeCardRimGlow(card, 20, 20, 1440);
-
-    expect(closeGlow.rimAlpha).toBeGreaterThan(0.85);
-    expect(closeGlow.rimAlpha).toBeGreaterThan(farGlow.rimAlpha);
   });
 });

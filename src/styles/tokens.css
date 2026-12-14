@@ -13,13 +13,13 @@
   --ice-300: #93a7c2;
   --ice-400: #6b819e;
 
-  --crimson-950: #240208;
-  --crimson-900: #4c0410;
-  --crimson-800: #7f0a1d;
-  --crimson-700: #b51029;
-  --crimson-500: #ef1d36;
-  --crimson-400: #ff2e4c;
-  --crimson-300: #ff667c;
+  --crimson-950: #240107;
+  --crimson-900: #52030f;
+  --crimson-800: #8a061b;
+  --crimson-700: #c20826;
+  --crimson-500: #f50f32;
+  --crimson-400: #ff1a40;
+  --crimson-300: #ff5470;
 
   --bg-void: var(--obsidian-950);
   --bg-well: rgba(2, 4, 9, 0.72);
@@ -53,8 +53,8 @@
   --text-on-accent: var(--ice-pure);
 
   --accent: var(--crimson-400);
-  --accent-subtle: rgba(255, 46, 76, 0.20);
-  --accent-border: rgba(255, 46, 76, 0.54);
+  --accent-subtle: rgba(255, 26, 64, 0.22);
+  --accent-border: rgba(255, 26, 64, 0.62);
 
   --font-serif: 'Instrument Serif', Georgia, serif;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -73,4 +73,21 @@
     0 8px 32px rgba(0, 0, 0, 0.92);
   --text-halo-meta:
     0 1px 6px rgba(0, 0, 0, 0.94);
+}
+
+/* True wide-gamut Display-P3 / HDR OLED crimson vibrancy with automatic sRGB fallback */
+@supports (color: color(display-p3 1 0 0)) {
+  @media (color-gamut: p3) {
+    :root {
+      --crimson-900: color(display-p3 0.34 0.01 0.06);
+      --crimson-800: color(display-p3 0.58 0.02 0.10);
+      --crimson-700: color(display-p3 0.80 0.02 0.14);
+      --crimson-500: color(display-p3 0.96 0.03 0.16);
+      --crimson-400: color(display-p3 1 0.05 0.20);
+      --crimson-300: color(display-p3 1 0.26 0.36);
+      --accent: var(--crimson-400);
+      --accent-subtle: color(display-p3 1 0.05 0.20 / 0.24);
+      --accent-border: color(display-p3 1 0.08 0.22 / 0.68);
+    }
+  }
 }

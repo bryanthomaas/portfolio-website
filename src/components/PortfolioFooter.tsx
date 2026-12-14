@@ -1,51 +1,95 @@
+import { Suspense, lazy } from 'react';
+import { Mail } from 'lucide-react';
 import { PROFILE } from '../content';
+
+const CrimsonEyeFooterStage = lazy(() => import('./footer/CrimsonEyeFooterStage'));
 
 interface PortfolioFooterProps {
   readonly onOpenResume: () => void;
   readonly onBackToTop: () => void;
 }
 
-export function PortfolioFooter({ onOpenResume, onBackToTop }: PortfolioFooterProps) {
+export function PortfolioFooter({ onBackToTop }: PortfolioFooterProps) {
   return (
-    <footer className="relative z-10 mx-auto w-full max-w-[1240px] px-5 pb-12 sm:px-10">
-      <div className="glass-chrome flex flex-col items-center justify-between gap-4 rounded-3xl px-6 py-4 sm:flex-row">
-        <span className="text-[13px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-          {PROFILE.name} · Computer Engineer · Software Developer
-        </span>
+    <footer className="relative z-10 mx-auto w-full max-w-[1440px] px-4 pt-4 pb-8 sm:px-6 sm:pb-10">
+      <div className="grid grid-cols-1 items-end gap-5 lg:grid-cols-[1fr_minmax(0,780px)_1fr]">
+        <div className="hidden lg:block" aria-hidden="true" />
 
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-          <a
-            href={PROFILE.githubUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-ghost btn-sm"
+        {/* Center framed OLED Crimson Eye showcase */}
+        <div className="flex w-full justify-center">
+          <Suspense
+            fallback={
+              <div
+                aria-hidden="true"
+                className="crimson-eye-box crimson-eye-canvas-wrap w-full max-w-[780px] rounded-3xl"
+              />
+            }
           >
-            GitHub
-          </a>
-          <a
-            href={PROFILE.linkedinUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-ghost btn-sm"
-          >
-            LinkedIn
-          </a>
-          <a href={`mailto:${PROFILE.email}`} className="btn btn-ghost btn-sm">
-            Email
-          </a>
-          <button type="button" onClick={onOpenResume} className="btn btn-surface btn-sm">
-            Resume
-          </button>
-          <a
-            href="#hero"
-            onClick={(e) => {
-              e.preventDefault();
-              onBackToTop();
-            }}
-            className="btn btn-primary btn-sm"
-          >
-            Back to Top ↑
-          </a>
+            <CrimsonEyeFooterStage />
+          </Suspense>
+        </div>
+
+        {/* Right footer pill matching the header's top-right compact action chip */}
+        <div className="flex justify-center lg:justify-end">
+          <div className="hud-corner-chip flex items-center gap-1.5 rounded-full p-1.5">
+            <a
+              href={PROFILE.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="GitHub"
+              title="GitHub"
+              className="btn btn-ghost btn-sm min-w-[36px] px-2.5"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+              </svg>
+            </a>
+
+            <a
+              href={PROFILE.linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="LinkedIn"
+              title="LinkedIn"
+              className="btn btn-ghost btn-sm min-w-[36px] px-2.5"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z" />
+                <rect width="4" height="12" x="2" y="9" />
+                <circle cx="4" cy="4" r="2" />
+              </svg>
+            </a>
+
+            <a
+              href={`mailto:${PROFILE.email}`}
+              aria-label="Email"
+              title="Email"
+              className="btn btn-ghost btn-sm min-w-[36px] px-2.5"
+            >
+              <Mail className="h-[15px] w-[15px]" aria-hidden="true" />
+            </a>
+
+            <a
+              href="#hero"
+              onClick={(e) => {
+                e.preventDefault();
+                onBackToTop();
+              }}
+              className="btn btn-primary btn-sm"
+            >
+              <span>Top ↑</span>
+            </a>
+          </div>
         </div>
       </div>
     </footer>

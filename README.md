@@ -35,7 +35,7 @@ Built with React, TypeScript, Vite, Tailwind CSS, GSAP, Lenis, and a WebGL backg
 
 ## What's in here
 
-- **Background & animations:** A WebGL black hole shader behind the page, an animated poppy canvas along the bottom of the hero, and a quick loading screen on first visit.
+- **Background & animations:** A WebGL black hole shader behind the page, a crimson poppy canvas along the bottom of the hero, a quick loading animation on first visit, and an interactive ASCII eye at the footer that tracks your cursor and evolves when clicked.
 - **Pathfinding sandbox:** You can click and drag on the tilted grid to paint walls or weighted tiles and watch different pathfinding algorithms solve it.
 - **Projects, skills, experience, and education:** Horizontal scrolling project cards, grouped tech stack, a rolodex-style experience timeline, and a printable resume modal.
 - **Navigation:** Quick search (`Ctrl+K` / `Cmd+K`) and a progress bar on the right side to jump between sections.

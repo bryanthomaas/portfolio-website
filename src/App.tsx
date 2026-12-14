@@ -1,14 +1,12 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { Check } from 'lucide-react';
 import { ChapterProgressRail } from './components/ChapterProgressRail';
 import { ContactSection } from './components/ContactSection';
-import EasterEggFlowers from './components/EasterEggFlowers';
 import { EducationSection } from './components/EducationSection';
 import { ExperienceSection } from './components/ExperienceSection';
 import { FeaturedProjectsOrbit } from './components/FeaturedProjectsOrbit';
 import { HeroOverviewSection } from './components/HeroOverviewSection';
-import { IntroLoader, shouldRunIntro } from './components/IntroLoader';
-import { Modals } from './components/Modals';
 import { PortfolioFooter } from './components/PortfolioFooter';
 import { PortfolioNavbar, type SectionId } from './components/PortfolioNavbar';
 import { PoppySeaCanvas } from './components/stage/PoppySeaCanvas';
@@ -17,8 +15,15 @@ import { TechnicalStackSection } from './components/TechnicalStackSection';
 import { PROFILE } from './content';
 import { useLenisGsap } from './hooks/useLenisGsap';
 import { usePortfolioShortcuts } from './hooks/usePortfolioShortcuts';
-import { useRimLight } from './hooks/useRimLight';
+import { shouldRunIntro } from './lib/introGate';
 import type { StoryMotionRef } from './types/story';
+
+const LazyIntroLoader = lazy(() =>
+  import('./components/IntroLoader').then((m) => ({ default: m.IntroLoader }))
+);
+const LazyModals = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.Modals }))
+);
 
 const MemoNavbar = memo(PortfolioNavbar);
 const MemoProgressRail = memo(ChapterProgressRail);
@@ -26,7 +31,6 @@ const MemoHero = memo(HeroOverviewSection);
 const MemoStack = memo(TechnicalStackSection);
 const MemoEducation = memo(EducationSection);
 const MemoContact = memo(ContactSection);
-const MemoFlowers = memo(EasterEggFlowers);
 const MemoFooter = memo(PortfolioFooter);
 
 const SECTION_IDS: readonly SectionId[] = [
@@ -38,8 +42,8 @@ const SECTION_IDS: readonly SectionId[] = [
   'contact',
 ];
 
-function dismissSkeletonShell(immediate = false) {
-  const el = document.getElementById('app-skeleton');
+function dismissBootVeil(immediate = false) {
+  const el = document.getElementById('app-boot-veil');
   if (!el) return;
   if (immediate) {
     el.remove();
@@ -47,7 +51,7 @@ function dismissSkeletonShell(immediate = false) {
   }
   if (el.classList.contains('is-ready')) return;
   el.classList.add('is-ready');
-  window.setTimeout(() => el.remove(), 280);
+  window.setTimeout(() => el.remove(), 240);
 }
 
 export function App() {
@@ -70,37 +74,36 @@ export function App() {
   const toastExitTimerRef = useRef<number | null>(null);
   const stageReadyRef = useRef({ firstFrame: false, fontsLoaded: false });
 
-  const tryDismissSkeleton = useCallback(() => {
+  const tryDismissBootVeil = useCallback(() => {
     if (stageReadyRef.current.firstFrame && stageReadyRef.current.fontsLoaded) {
-      dismissSkeletonShell();
+      dismissBootVeil();
     }
   }, []);
 
   const handleFirstFrame = useCallback(() => {
     stageReadyRef.current.firstFrame = true;
-    tryDismissSkeleton();
-  }, [tryDismissSkeleton]);
+    tryDismissBootVeil();
+  }, [tryDismissBootVeil]);
 
   useEffect(() => {
     let active = true;
     let refreshRafId = 0;
 
     if (initialIntroRef.current) {
-      dismissSkeletonShell(true);
+      dismissBootVeil(true);
     }
 
     const ceilingTimer = initialIntroRef.current
       ? 0
-      : window.setTimeout(() => dismissSkeletonShell(), 650);
+      : window.setTimeout(() => dismissBootVeil(), 650);
 
     const fontsReady = document.fonts?.ready ?? Promise.resolve();
     fontsReady.then(() => {
       if (!active) return;
       stageReadyRef.current.fontsLoaded = true;
       if (!initialIntroRef.current) {
-        tryDismissSkeleton();
+        tryDismissBootVeil();
       }
-      // Single consolidated ScrollTrigger refresh behind the intro veil once webfonts finish loading
       refreshRafId = window.requestAnimationFrame(() => {
         if (active) ScrollTrigger.refresh();
       });
@@ -111,7 +114,7 @@ export function App() {
       if (ceilingTimer) window.clearTimeout(ceilingTimer);
       if (refreshRafId) window.cancelAnimationFrame(refreshRafId);
     };
-  }, [tryDismissSkeleton]);
+  }, [tryDismissBootVeil]);
 
   const showToast = useCallback((msg: string) => {
     setToastExiting(false);
@@ -141,8 +144,6 @@ export function App() {
     introSettled: !initialIntroRef.current,
   });
 
-  useRimLight(rootRef, motionRef);
-
   const handleCopyEmail = useCallback(() => {
     navigator.clipboard?.writeText(PROFILE.email).then(
       () => showToast(`Copied ${PROFILE.email} to clipboard`),
@@ -168,6 +169,10 @@ export function App() {
   const handleRevealHero = useCallback(() => setHeroUiVisible(true), []);
   const handleIntroComplete = useCallback(() => setShowIntro(false), []);
   const handleBackToTop = useCallback(() => scrollToSection('#hero'), [scrollToSection]);
+  const handleScrollImmediate = useCallback(
+    (top: number) => scrollToSection(top, { immediate: true }),
+    [scrollToSection]
+  );
   const handleMailtoTriggered = useCallback(
     () => showToast(`Opening email client for ${PROFILE.email}...`),
     [showToast]
@@ -189,19 +194,46 @@ export function App() {
     syncReduced();
     mq.addEventListener('change', syncReduced);
 
-    const onScroll = () => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      motionRef.current.scrollProgress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+    // Cache section vertical offsets once on mount/resize/ScrollTrigger refresh (zero reflows during scroll)
+    let maxScroll = 1;
+    let sectionStops: number[] = SECTION_IDS.map(() => 0);
 
-      const probeY = window.innerHeight * 0.38;
-      let detected: SectionId = 'hero';
-      for (let i = 0; i < SECTION_IDS.length; i++) {
-        const id = SECTION_IDS[i];
+    const rebuildSectionStops = () => {
+      const sy = window.scrollY;
+      const probeOffset = window.innerHeight * 0.38;
+      maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      sectionStops = SECTION_IDS.map((id, i) => {
+        if (i === 0) return 0;
         const el = document.getElementById(id);
-        if (!el) continue;
-        if (el.getBoundingClientRect().top <= probeY) detected = id;
+        if (!el) return Number.POSITIVE_INFINITY;
+        return Math.max(0, sy + el.getBoundingClientRect().top - probeOffset);
+      });
+    };
+
+    let scrollRafPending = false;
+    const syncScroll = () => {
+      const sy = window.scrollY;
+      motionRef.current.scrollProgress = Math.max(0, Math.min(1, sy / maxScroll));
+
+      let detected: SectionId = 'hero';
+      for (let i = 1; i < SECTION_IDS.length; i++) {
+        if (sy >= sectionStops[i]) detected = SECTION_IDS[i];
       }
       setActiveSection((prev) => (prev === detected ? prev : detected));
+    };
+
+    const onScroll = () => {
+      if (scrollRafPending) return;
+      scrollRafPending = true;
+      window.requestAnimationFrame(() => {
+        scrollRafPending = false;
+        syncScroll();
+      });
+    };
+
+    const onLayoutRefresh = () => {
+      rebuildSectionStops();
+      syncScroll();
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -210,16 +242,19 @@ export function App() {
       motionRef.current.pointerY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
     };
 
-    onScroll();
+    rebuildSectionStops();
+    syncScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
+    window.addEventListener('resize', onLayoutRefresh, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    ScrollTrigger.addEventListener('refresh', onLayoutRefresh);
 
     return () => {
       mq.removeEventListener('change', syncReduced);
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      window.removeEventListener('resize', onLayoutRefresh);
       window.removeEventListener('pointermove', onPointerMove);
+      ScrollTrigger.removeEventListener('refresh', onLayoutRefresh);
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       if (toastExitTimerRef.current) window.clearTimeout(toastExitTimerRef.current);
     };
@@ -231,11 +266,13 @@ export function App() {
       <PoppySeaCanvas motionRef={motionRef} />
 
       {showIntro && (
-        <IntroLoader
-          motionRef={motionRef}
-          onRevealHero={handleRevealHero}
-          onComplete={handleIntroComplete}
-        />
+        <Suspense fallback={null}>
+          <LazyIntroLoader
+            motionRef={motionRef}
+            onRevealHero={handleRevealHero}
+            onComplete={handleIntroComplete}
+          />
+        </Suspense>
       )}
 
       <MemoNavbar
@@ -258,9 +295,9 @@ export function App() {
 
       <main>
         <MemoHero uiVisible={heroUiVisible} onNavigate={scrollToSection} />
-        <FeaturedProjectsOrbit />
+        <FeaturedProjectsOrbit onScrollImmediate={handleScrollImmediate} />
         <MemoStack />
-        <ExperienceSection />
+        <ExperienceSection onScrollToPosition={scrollToSection} />
         <MemoEducation />
         <MemoContact
           onCopyEmail={handleCopyEmail}
@@ -268,12 +305,15 @@ export function App() {
           onMailtoTriggered={handleMailtoTriggered}
           copiedChannel={copiedChannel}
         />
-        <MemoFlowers />
       </main>
 
       <MemoFooter onOpenResume={handleOpenResume} onBackToTop={handleBackToTop} />
 
-      <Modals isResumeOpen={isResumeOpen} onCloseResume={handleCloseResume} />
+      {isResumeOpen && (
+        <Suspense fallback={null}>
+          <LazyModals isResumeOpen={isResumeOpen} onCloseResume={handleCloseResume} />
+        </Suspense>
+      )}
 
       {toastMsg && (
         <div
@@ -285,10 +325,10 @@ export function App() {
             color: 'var(--text-primary)',
           }}
         >
-          <span
+          <Check
             aria-hidden="true"
-            className="h-2 w-2 rounded-full"
-            style={{ backgroundColor: 'var(--crimson-400)' }}
+            className="h-3.5 w-3.5 shrink-0"
+            style={{ color: 'var(--crimson-300)' }}
           />
           <span>{toastMsg}</span>
         </div>

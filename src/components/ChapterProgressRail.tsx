@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUp } from 'lucide-react';
 import type { SectionId } from './PortfolioNavbar';
 
-gsap.registerPlugin(useGSAP);
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 interface ChapterProgressRailProps {
   readonly activeSection: SectionId;
@@ -23,21 +24,23 @@ const CHAPTERS: readonly { readonly id: SectionId; readonly num: string; readonl
 
 export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: ChapterProgressRailProps) {
   const rootRef = useRef<HTMLElement>(null);
-  const fillRef = useRef<HTMLDivElement>(null);
-  const activeDotRef = useRef<HTMLSpanElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const drawerTlRef = useRef<gsap.core.Timeline | null>(null);
-  const quickFillRef = useRef<((value: number) => void) | null>(null);
+  const segmentFillRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const pillPctRef = useRef<HTMLSpanElement>(null);
+  const drawerPctRef = useRef<HTMLSpanElement>(null);
+  const stopsRef = useRef<number[]>([0, 1, 2, 3, 4, 5]);
+  const maxScrollRef = useRef<number>(1);
+  const lastPctRef = useRef<number>(-1);
 
   const [isExpanded, setIsExpanded] = useState(false);
-  const [scrollPct, setScrollPct] = useState(0);
+  const [showBackToTop, setShowBackToTop] = useState(false);
 
   const activeIdx = Math.max(
     0,
     CHAPTERS.findIndex((c) => c.id === activeSection)
   );
 
-  // Build GSAP quickTo for the full-page progress beam + hover drawer timeline
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
@@ -49,18 +52,6 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
         },
         (ctx) => {
           const { reduced } = ctx.conditions as { noReduced: boolean; reduced: boolean };
-
-          if (fillRef.current) {
-            gsap.set(fillRef.current, { scaleY: 0, transformOrigin: 'top center' });
-            quickFillRef.current = reduced
-              ? (val: number) => {
-                  if (fillRef.current) fillRef.current.style.transform = `scaleY(${val})`;
-                }
-              : gsap.quickTo(fillRef.current, 'scaleY', {
-                  duration: 0.22,
-                  ease: 'power2.out',
-                });
-          }
 
           if (panelRef.current) {
             const items = gsap.utils.toArray<HTMLElement>('.chapter-drawer-item', panelRef.current);
@@ -80,18 +71,18 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
               autoAlpha: 1,
               x: 0,
               scale: 1,
-              duration: reduced ? 0.14 : 0.26,
+              duration: reduced ? 0.14 : 0.24,
               ease: 'power3.out',
             }).to(
               items,
               {
                 opacity: 1,
                 x: 0,
-                duration: reduced ? 0.1 : 0.2,
-                stagger: reduced ? 0 : 0.032,
+                duration: reduced ? 0.1 : 0.18,
+                stagger: reduced ? 0 : 0.03,
                 ease: 'power2.out',
               },
-              reduced ? 0 : '-=0.16'
+              reduced ? 0 : '-=0.14'
             );
 
             drawerTlRef.current = tl;
@@ -101,45 +92,94 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
 
       return () => {
         drawerTlRef.current = null;
-        quickFillRef.current = null;
       };
     },
     { scope: rootRef }
   );
 
-  // Keep both scroll percentage and vertical progress beam strictly synced to full pinned scrollHeight
   useEffect(() => {
-    const syncScroll = () => {
-      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      const frac = gsap.utils.clamp(0, 1, window.scrollY / max);
-      quickFillRef.current?.(frac);
-      const pct = Math.round(frac * 100);
-      setScrollPct((prev) => (prev === pct ? prev : pct));
+    const rebuildStops = () => {
+      const scrollY = window.scrollY;
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      maxScrollRef.current = maxScroll;
+      const probeOffset = window.innerHeight * 0.38;
+
+      const nextStops: number[] = [];
+      for (let i = 0; i < CHAPTERS.length; i++) {
+        const el = document.getElementById(CHAPTERS[i].id);
+        if (i === 0 || !el) {
+          nextStops.push(i === 0 ? 0 : (nextStops[i - 1] ?? 0) + 1);
+          continue;
+        }
+        const rawStart = Math.max(0, scrollY + el.getBoundingClientRect().top - probeOffset);
+        const prev = nextStops[i - 1] ?? 0;
+        nextStops.push(Math.max(prev + 1, Math.min(maxScroll, rawStart)));
+      }
+      stopsRef.current = nextStops;
     };
 
+    const syncScroll = () => {
+      const scrollY = window.scrollY;
+      const maxScroll = maxScrollRef.current;
+      const stops = stopsRef.current;
+      const globalPct = Math.round(gsap.utils.clamp(0, 1, scrollY / maxScroll) * 100);
+
+      if (globalPct !== lastPctRef.current) {
+        lastPctRef.current = globalPct;
+        const pctLabel = `${globalPct}%`;
+        if (pillPctRef.current) pillPctRef.current.textContent = pctLabel;
+        if (drawerPctRef.current) drawerPctRef.current.textContent = pctLabel;
+        const shouldShowTop = globalPct > 12;
+        setShowBackToTop((prev) => (prev === shouldShowTop ? prev : shouldShowTop));
+      }
+
+      // Compute exact chapter-local fill (0..1) per vertical segment with zero DOM reads
+      const lastIdx = CHAPTERS.length - 1;
+      for (let i = 0; i < CHAPTERS.length; i++) {
+        const fillEl = segmentFillRefs.current[i];
+        if (!fillEl) continue;
+        const start = stops[i] ?? 0;
+        const end = i < lastIdx ? (stops[i + 1] ?? maxScroll) : maxScroll;
+        let fill: number;
+        if (scrollY >= end) {
+          fill = 1;
+        } else if (scrollY <= start) {
+          fill = i === 0 ? Math.max(0.18, gsap.utils.clamp(0, 1, scrollY / Math.max(1, end))) : 0;
+        } else {
+          const local = (scrollY - start) / Math.max(1, end - start);
+          fill = Math.max(0.18, Math.min(1, local));
+        }
+        fillEl.style.transform = `scaleY(${fill.toFixed(4)})`;
+      }
+    };
+
+    const onRefresh = () => {
+      rebuildStops();
+      syncScroll();
+    };
+
+    let rafPending = false;
+    const onScroll = () => {
+      if (rafPending) return;
+      rafPending = true;
+      window.requestAnimationFrame(() => {
+        rafPending = false;
+        syncScroll();
+      });
+    };
+
+    rebuildStops();
     syncScroll();
-    window.addEventListener('scroll', syncScroll, { passive: true });
-    window.addEventListener('resize', syncScroll, { passive: true });
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onRefresh, { passive: true });
+    ScrollTrigger.addEventListener('refresh', onRefresh);
     return () => {
-      window.removeEventListener('scroll', syncScroll);
-      window.removeEventListener('resize', syncScroll);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onRefresh);
+      ScrollTrigger.removeEventListener('refresh', onRefresh);
     };
   }, []);
-
-  // Smooth GSAP glide of the active crimson marker dot along the slim spine
-  useGSAP(
-    () => {
-      if (!activeDotRef.current) return;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const targetY = activeIdx * 24;
-      gsap.to(activeDotRef.current, {
-        y: targetY,
-        duration: reduced ? 0 : 0.34,
-        ease: 'power3.out',
-      });
-    },
-    { scope: rootRef, dependencies: [activeIdx] }
-  );
 
   useEffect(() => {
     const tl = drawerTlRef.current;
@@ -189,8 +229,12 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
           }}
         >
           <span>Sections</span>
-          <span className="font-semibold tabular-nums" style={{ color: 'var(--ice-100)' }}>
-            {scrollPct}%
+          <span
+            ref={drawerPctRef}
+            className="font-semibold tabular-nums"
+            style={{ color: 'var(--ice-100)' }}
+          >
+            0%
           </span>
         </div>
 
@@ -205,6 +249,11 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
                 onClick={() => handleSelect(item.id)}
                 aria-current={isCurrent ? 'location' : undefined}
                 className={`chapter-drawer-item flex min-h-[34px] w-full cursor-pointer items-center justify-between rounded-xl px-2.5 text-left text-[13px] font-medium ${isCurrent ? 'is-active' : ''}`}
+                style={
+                  isCurrent
+                    ? { boxShadow: 'inset 2px 0 0 var(--crimson-400)' }
+                    : undefined
+                }
               >
                 <span className="flex items-center gap-2.5">
                   <span
@@ -217,22 +266,12 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
                     {item.label}
                   </span>
                 </span>
-                {isCurrent && (
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{
-                      backgroundColor: 'var(--crimson-400)',
-                      boxShadow: '0 0 8px var(--crimson-400)',
-                    }}
-                  />
-                )}
               </button>
             );
           })}
         </nav>
 
-        {scrollPct > 12 && (
+        {showBackToTop && (
           <button
             type="button"
             tabIndex={isExpanded ? 0 : -1}
@@ -255,7 +294,7 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
         aria-label="Open section navigator"
         aria-expanded={isExpanded}
         onClick={() => setIsExpanded((prev) => !prev)}
-        className="chapter-spine-trigger flex cursor-pointer flex-col items-center gap-2.5 rounded-full px-2 py-3"
+        className="chapter-spine-trigger flex cursor-pointer flex-col items-center gap-2.5 rounded-full px-2.5 py-3"
       >
         <span
           className="text-[11px] font-semibold tabular-nums"
@@ -264,55 +303,44 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
           {CHAPTERS[activeIdx]?.num ?? '01'}
         </span>
 
-        <div className="relative flex flex-col items-center">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-[6px] bottom-[6px] left-1/2 w-[2px] -translate-x-1/2 overflow-hidden rounded-full"
-            style={{ backgroundColor: 'rgba(233, 241, 252, 0.16)' }}
-          >
-            <div
-              ref={fillRef}
-              className="h-full w-full rounded-full"
-              style={{
-                transform: 'scaleY(0)',
-                background:
-                  'linear-gradient(180deg, var(--crimson-400) 0%, var(--ice-pure) 100%)',
-              }}
-            />
-          </div>
-
-          <span
-            ref={activeDotRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute top-[7px] left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full"
-            style={{
-              backgroundColor: 'var(--crimson-400)',
-              boxShadow: '0 0 12px var(--crimson-400), 0 0 0 3px rgba(255, 46, 76, 0.24)',
-            }}
-          />
-
-          {CHAPTERS.map((item) => (
-            <span
-              key={item.id}
-              aria-hidden="true"
-              className="relative z-[1] flex h-[24px] w-4 items-center justify-center"
-            >
+        {/* 6-segment vertical chapter bar spine: each chapter owns its own vertical bar */}
+        <div className="flex flex-col items-center gap-[6px] py-0.5" aria-hidden="true">
+          {CHAPTERS.map((item, idx) => {
+            const isCurrent = activeSection === item.id;
+            return (
               <span
-                className="h-1.5 w-1.5 rounded-full"
+                key={item.id}
+                className="relative overflow-hidden rounded-full transition-[width,height,box-shadow] duration-200"
                 style={{
-                  backgroundColor:
-                    activeSection === item.id ? 'var(--ice-pure)' : 'rgba(233, 241, 252, 0.36)',
+                  width: isCurrent ? '4px' : '3px',
+                  height: isCurrent ? '22px' : '15px',
+                  backgroundColor: 'rgba(233, 241, 252, 0.16)',
+                  boxShadow: isCurrent ? '0 0 10px rgba(255, 46, 76, 0.5)' : 'none',
                 }}
-              />
-            </span>
-          ))}
+              >
+                <div
+                  ref={(el) => {
+                    segmentFillRefs.current[idx] = el;
+                  }}
+                  className="h-full w-full rounded-full"
+                  style={{
+                    transform: idx === 0 ? 'scaleY(0.18)' : 'scaleY(0)',
+                    transformOrigin: 'top center',
+                    background:
+                      'linear-gradient(180deg, var(--crimson-400) 0%, var(--ice-pure) 100%)',
+                  }}
+                />
+              </span>
+            );
+          })}
         </div>
 
         <span
+          ref={pillPctRef}
           className="text-[11px] font-medium tabular-nums"
           style={{ color: 'var(--text-eyebrow)' }}
         >
-          {scrollPct}%
+          0%
         </span>
       </button>
     </aside>

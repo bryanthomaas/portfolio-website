@@ -5,21 +5,25 @@ import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger);
 
+export interface ScrollToOptions {
+  readonly immediate?: boolean;
+}
+
 export function useLenisGsap() {
   const lenisRef = useRef<Lenis | null>(null);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-    // Let touch devices use native hardware-composited momentum scrolling
     if (prefersReduced || isCoarsePointer) {
       return;
     }
 
+    // Subtle, snappy smooth scroll (~120ms glide) without heavy drift
     const lenis = new Lenis({
-      lerp: 0.092,
+      lerp: 0.165,
       smoothWheel: true,
-      wheelMultiplier: 0.95,
+      wheelMultiplier: 1.0,
     });
 
     lenisRef.current = lenis;
@@ -30,7 +34,7 @@ export function useLenisGsap() {
     };
 
     gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(500, 33);
+    gsap.ticker.lagSmoothing(0);
 
     return () => {
       gsap.ticker.remove(onTick);
@@ -39,34 +43,52 @@ export function useLenisGsap() {
     };
   }, []);
 
-  const scrollToSection = useCallback((selectorOrTop: string | number) => {
-    if (typeof selectorOrTop === 'number') {
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(selectorOrTop, { duration: 1.25 });
-      } else {
-        window.scrollTo({ top: selectorOrTop, behavior: 'smooth' });
+  const scrollToSection = useCallback(
+    (selectorOrTop: string | number, options?: ScrollToOptions) => {
+      const immediate = Boolean(options?.immediate);
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const behavior: ScrollBehavior = immediate || prefersReduced ? 'auto' : 'smooth';
+
+      if (typeof selectorOrTop === 'number') {
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(selectorOrTop, {
+            immediate,
+            duration: immediate ? 0 : 0.9,
+          });
+        } else {
+          window.scrollTo({ top: selectorOrTop, behavior });
+        }
+        return;
       }
-      return;
-    }
 
-    if (selectorOrTop === '#hero') {
-      if (lenisRef.current) {
-        lenisRef.current.scrollTo(0, { duration: 1.25 });
-      } else {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (selectorOrTop === '#hero') {
+        if (lenisRef.current) {
+          lenisRef.current.scrollTo(0, {
+            immediate,
+            duration: immediate ? 0 : 0.9,
+          });
+        } else {
+          window.scrollTo({ top: 0, behavior });
+        }
+        return;
       }
-      return;
-    }
 
-    const el = document.querySelector<HTMLElement>(selectorOrTop);
-    if (!el) return;
+      const el = document.querySelector<HTMLElement>(selectorOrTop);
+      if (!el) return;
 
-    if (lenisRef.current) {
-      lenisRef.current.scrollTo(el, { offset: -88, duration: 1.3 });
-    } else {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, []);
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(el, {
+          offset: -84,
+          immediate,
+          duration: immediate ? 0 : 0.95,
+        });
+      } else {
+        const targetTop = Math.max(0, window.scrollY + el.getBoundingClientRect().top - 84);
+        window.scrollTo({ top: targetTop, behavior });
+      }
+    },
+    []
+  );
 
   return { scrollToSection };
 }

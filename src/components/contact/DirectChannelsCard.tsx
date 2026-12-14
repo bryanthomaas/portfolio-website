@@ -1,4 +1,4 @@
-import { Check, Mail, MapPin, Phone } from 'lucide-react';
+import { Briefcase, Check, Mail, MapPin, Phone } from 'lucide-react';
 import { PROFILE } from '../../content';
 
 interface DirectChannelsCardProps {
@@ -45,11 +45,7 @@ export function DirectChannelsCard({
               {PROFILE.name} · {PROFILE.location}
             </p>
             <div className="mt-1.5 inline-flex items-center gap-1.5 text-[13px] font-medium" style={{ color: 'var(--crimson-300)' }}>
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ backgroundColor: 'var(--crimson-400)' }}
-              />
+              <Briefcase className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Open to full-time roles</span>
             </div>
           </div>

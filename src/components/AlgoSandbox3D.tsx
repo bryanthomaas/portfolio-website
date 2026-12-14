@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Ban, Check } from 'lucide-react';
 import {
   SANDBOX_COLS,
   SANDBOX_ROWS,
@@ -37,26 +38,57 @@ const BRUSHES: readonly {
   { id: 'empty', label: 'Eraser', chipText: '×', chipClass: 'erase', hint: 'Reset tile' },
 ];
 
+interface StaticCellMeta {
+  readonly r: number;
+  readonly c: number;
+  readonly key: string;
+  readonly isStart: boolean;
+  readonly isTarget: boolean;
+}
+
+const SANDBOX_CELLS: readonly StaticCellMeta[] = (() => {
+  const cells: StaticCellMeta[] = [];
+  for (let r = 0; r < SANDBOX_ROWS; r++) {
+    for (let c = 0; c < SANDBOX_COLS; c++) {
+      cells.push({
+        r,
+        c,
+        key: cellKey(r, c),
+        isStart: r === SANDBOX_START.r && c === SANDBOX_START.c,
+        isTarget: r === SANDBOX_TARGET.r && c === SANDBOX_TARGET.c,
+      });
+    }
+  }
+  return cells;
+})();
+
 export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ className = '' }) => {
   const [algo, setAlgo] = useState<AlgoMode>('astar');
   const [brush, setBrush] = useState<TerrainType>('wall');
   const [terrain, setTerrain] = useState<Map<string, TerrainType>>(() => createDefaultTerrain());
-  const [visitedSet, setVisitedSet] = useState<Set<string>>(() => new Set());
-  const [pathSet, setPathSet] = useState<Set<string>>(() => new Set());
   const [isRunning, setIsRunning] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [metrics, setMetrics] = useState({ scanned: 0, cost: 0, optimalCost: 0, found: true });
 
   const rootRef = useRef<HTMLDivElement>(null);
+  const tileNodesRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const isDrawingRef = useRef(false);
   const eraseModeRef = useRef(false);
   const lastPaintedRef = useRef<string | null>(null);
   const hasSolvedInitialRef = useRef(false);
-  const timeoutsRef = useRef<number[]>([]);
+  const playbackRafRef = useRef<number>(0);
 
-  const clearTimers = useCallback(() => {
-    timeoutsRef.current.forEach((id) => window.clearTimeout(id));
-    timeoutsRef.current = [];
+  const stopPlayback = useCallback(() => {
+    if (playbackRafRef.current !== 0) {
+      window.cancelAnimationFrame(playbackRafRef.current);
+      playbackRafRef.current = 0;
+    }
+  }, []);
+
+  const clearTileOverlayClasses = useCallback(() => {
+    tileNodesRef.current.forEach((node) => {
+      delete node.dataset.overlay;
+    });
   }, []);
 
   useEffect(() => {
@@ -74,10 +106,11 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
 
   const executeSimulation = useCallback(
     (activeTerrain: Map<string, TerrainType>, activeAlgo: AlgoMode, animate = true) => {
-      clearTimers();
+      stopPlayback();
 
       const result = solveGraph(activeTerrain, activeAlgo);
-      const dijkstraBaseline = solveGraph(activeTerrain, 'dijkstra');
+      const dijkstraBaseline =
+        activeAlgo === 'dijkstra' ? result : solveGraph(activeTerrain, 'dijkstra');
 
       setMetrics({
         scanned: result.visitedOrder.length,
@@ -86,62 +119,81 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
         found: result.found,
       });
 
+      clearTileOverlayClasses();
+
       if (!animate) {
         setIsRunning(false);
-        setVisitedSet(new Set(result.visitedOrder));
-        setPathSet(new Set(result.finalPath));
+        const nodes = tileNodesRef.current;
+        for (let i = 0; i < result.visitedOrder.length; i++) {
+          const el = nodes.get(result.visitedOrder[i]);
+          if (el) el.dataset.overlay = 'visited';
+        }
+        for (let i = 0; i < result.finalPath.length; i++) {
+          const el = nodes.get(result.finalPath[i]);
+          if (el) el.dataset.overlay = 'path';
+        }
         return;
       }
 
+      // Drive playback directly via rAF + tile DOM data-overlay (0 React re-renders during animation)
       setIsRunning(true);
-      setVisitedSet(new Set());
-      setPathSet(new Set());
+      const startTime = performance.now();
+      const visited = result.visitedOrder;
+      const finalPath = result.found ? result.finalPath : [];
+      const visitedMsPerStep = 11;
+      const pathStartMs = visited.length * visitedMsPerStep + 40;
+      const pathMsPerStep = 28;
+      let visitedCursor = 0;
+      let pathCursor = 0;
 
-      // Batch 3 scanned tiles per step (36ms) instead of 1 tile per 14ms to cut React re-renders 3x
-      const chunkSize = 3;
-      const visitedSteps = Math.ceil(result.visitedOrder.length / chunkSize);
-      for (let step = 0; step < visitedSteps; step++) {
-        const end = Math.min(result.visitedOrder.length, (step + 1) * chunkSize);
-        timeoutsRef.current.push(
-          window.setTimeout(() => {
-            setVisitedSet(new Set(result.visitedOrder.slice(0, end)));
-          }, step * 36)
-        );
-      }
+      const step = (now: number) => {
+        const elapsed = now - startTime;
+        const nodes = tileNodesRef.current;
 
-      const pathStartDelay = visitedSteps * 36 + 40;
-      if (result.found) {
-        result.finalPath.forEach((nKey, idx) => {
-          timeoutsRef.current.push(
-            window.setTimeout(
-              () => setPathSet((prev) => new Set(prev).add(nKey)),
-              pathStartDelay + idx * 32
-            )
+        const targetVisited = Math.min(visited.length, Math.floor(elapsed / visitedMsPerStep));
+        while (visitedCursor < targetVisited) {
+          const el = nodes.get(visited[visitedCursor]);
+          if (el) el.dataset.overlay = 'visited';
+          visitedCursor++;
+        }
+
+        if (elapsed >= pathStartMs) {
+          const targetPath = Math.min(
+            finalPath.length,
+            Math.floor((elapsed - pathStartMs) / pathMsPerStep) + 1
           );
-        });
-        timeoutsRef.current.push(
-          window.setTimeout(() => setIsRunning(false), pathStartDelay + result.finalPath.length * 32 + 30)
-        );
-      } else {
-        timeoutsRef.current.push(window.setTimeout(() => setIsRunning(false), pathStartDelay + 30));
-      }
+          while (pathCursor < targetPath) {
+            const el = nodes.get(finalPath[pathCursor]);
+            if (el) el.dataset.overlay = 'path';
+            pathCursor++;
+          }
+        }
+
+        if (visitedCursor < visited.length || pathCursor < finalPath.length) {
+          playbackRafRef.current = window.requestAnimationFrame(step);
+        } else {
+          playbackRafRef.current = 0;
+          setIsRunning(false);
+        }
+      };
+
+      playbackRafRef.current = window.requestAnimationFrame(step);
     },
-    [clearTimers]
+    [stopPlayback, clearTileOverlayClasses]
   );
 
-  // Defer initial animated solve until scrolled near the sandbox so cold startup stays free of 65+ tile re-renders
+  // Defer initial solve until scrolled near the sandbox so startup stays light
   useEffect(() => {
     const node = rootRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
       executeSimulation(terrain, algo, false);
-      return clearTimers;
+      return stopPlayback;
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting) && !hasSolvedInitialRef.current) {
           hasSolvedInitialRef.current = true;
-          // Show initial optimal route in a single render so scrolling into the sandbox never drops frames
           executeSimulation(terrain, algo, false);
           observer.disconnect();
         }
@@ -152,7 +204,7 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
     observer.observe(node);
     return () => {
       observer.disconnect();
-      clearTimers();
+      stopPlayback();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -211,13 +263,30 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
     [terrain, executeSimulation]
   );
 
+  const handleGridPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const tile = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-cell]');
+      const cell = tile?.dataset.cell;
+      if (!cell) return;
+      event.preventDefault();
+      isDrawingRef.current = true;
+      lastPaintedRef.current = cell;
+      const [rStr, cStr] = cell.split(',');
+      applyBrushAt(Number(rStr), Number(cStr), true);
+    },
+    [applyBrushAt]
+  );
+
   const handleGridPointerMove = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       if (!isDrawingRef.current) return;
-      const hit = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
-      const tile = hit?.closest<HTMLElement>('[data-cell]');
-      if (!tile) return;
-      const cell = tile.dataset.cell;
+      const directTile = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-cell]');
+      const tile =
+        directTile ??
+        (document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null)?.closest<HTMLElement>(
+          '[data-cell]'
+        );
+      const cell = tile?.dataset.cell;
       if (!cell || cell === lastPaintedRef.current) return;
       lastPaintedRef.current = cell;
       const [rStr, cStr] = cell.split(',');
@@ -256,7 +325,13 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
                 !metrics.found ? 'blocked' : isOptimal ? 'optimal' : 'suboptimal'
               }`}
             >
-              <span className="status-dot" />
+              {!metrics.found ? (
+                <Ban className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : isOptimal ? (
+                <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
               {!metrics.found
                 ? 'Blocked'
                 : isOptimal
@@ -276,52 +351,47 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
           )}
 
           <div className="iso-perspective-wrap">
-            <div className="iso-grid" onPointerMove={handleGridPointerMove}>
-              {Array.from({ length: SANDBOX_ROWS }).map((_, r) =>
-                Array.from({ length: SANDBOX_COLS }).map((__, c) => {
-                  const k = cellKey(r, c);
-                  const tType = terrain.get(k) ?? 'empty';
-                  const isStart = r === SANDBOX_START.r && c === SANDBOX_START.c;
-                  const isTarget = r === SANDBOX_TARGET.r && c === SANDBOX_TARGET.c;
-                  const isPath = pathSet.has(k);
-                  const isVisited = visitedSet.has(k);
+            <div
+              className="iso-grid"
+              onPointerDown={handleGridPointerDown}
+              onPointerMove={handleGridPointerMove}
+            >
+              {SANDBOX_CELLS.map((cell) => {
+                const tType = terrain.get(cell.key) ?? 'empty';
+                const classes = `iso-tile terrain-${tType}${cell.isStart ? ' tile-start' : ''}${
+                  cell.isTarget ? ' tile-target' : ''
+                }`;
 
-                  const classes = [
-                    'iso-tile',
-                    `terrain-${tType}`,
-                    isStart ? 'tile-start' : '',
-                    isTarget ? 'tile-target' : '',
-                    isPath ? 'tile-path' : isVisited ? 'tile-visited' : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' ');
-
-                  return (
-                    <button
-                      key={k}
-                      type="button"
-                      data-cell={`${r},${c}`}
-                      className={classes}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        isDrawingRef.current = true;
-                        lastPaintedRef.current = `${r},${c}`;
-                        applyBrushAt(r, c, true);
-                      }}
-                      aria-label={`Row ${r + 1} Col ${c + 1} (${tType})`}
-                    >
-                      <span className="iso-tile-top">
-                        {isStart ? 'S' : isTarget ? 'G' : tType === 'mountain' ? '10' : tType === 'swamp' ? '5' : ''}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
+                return (
+                  <button
+                    key={cell.key}
+                    ref={(el) => {
+                      if (el) tileNodesRef.current.set(cell.key, el);
+                      else tileNodesRef.current.delete(cell.key);
+                    }}
+                    type="button"
+                    data-cell={cell.key}
+                    className={classes}
+                    aria-label={`Row ${cell.r + 1} Col ${cell.c + 1} (${tType})`}
+                  >
+                    <span className="iso-tile-top">
+                      {cell.isStart
+                        ? 'S'
+                        : cell.isTarget
+                          ? 'G'
+                          : tType === 'mountain'
+                            ? '10'
+                            : tType === 'swamp'
+                              ? '5'
+                              : ''}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Interactive Legend: exact visual swatches; click Wall/Mountain/Swamp/Eraser to paint immediately */}
         <div className="sim-legend-bar" role="group" aria-label="Interactive tile legend and brush picker">
           <div className="sim-legend-group">
             <span className="sim-legend-item">

@@ -10,6 +10,13 @@ const STACK_GROUPS: readonly { readonly id: SkillItem['group']; readonly label: 
   { id: 'ai-tools', label: 'AI, Systems & IT' },
 ];
 
+const SKILLS_BY_GROUP: Record<SkillItem['group'], readonly SkillItem[]> = {
+  languages: SKILLS.filter((s) => s.group === 'languages'),
+  frontend: SKILLS.filter((s) => s.group === 'frontend'),
+  backend: SKILLS.filter((s) => s.group === 'backend'),
+  'ai-tools': SKILLS.filter((s) => s.group === 'ai-tools'),
+};
+
 const STACK_FILTERS: readonly { readonly id: StackFilter; readonly label: string }[] = [
   { id: 'all', label: 'All' },
   ...STACK_GROUPS,
@@ -24,17 +31,17 @@ export function TechnicalStackSection() {
   }, [activeGroup]);
 
   return (
-    <section id="stack" className="relative z-10 mx-auto w-full max-w-[1220px] px-5 py-24 sm:px-10">
-      <div className="mb-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-        <div className="max-w-[650px]">
+    <section id="stack" className="relative z-10 mx-auto w-full max-w-[1380px] px-5 py-14 sm:px-10 sm:py-16">
+      <div className="mb-6 flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
+        <div className="max-w-[700px]">
           <h2
-            className="font-editorial text-[42px] leading-[1.04] sm:text-[56px]"
+            className="font-editorial text-[44px] leading-[1.04] sm:text-[58px]"
             style={{ textShadow: 'var(--text-halo-strong)' }}
           >
             Technical Stack
           </h2>
           <p
-            className="mt-2 text-[15.5px] leading-relaxed"
+            className="mt-2 text-[16px] leading-relaxed"
             style={{ color: 'var(--text-secondary)', textShadow: 'var(--text-halo-strong)' }}
           >
             Languages, frameworks, cloud platforms, and hardware tools I use across my projects and
@@ -62,9 +69,9 @@ export function TechnicalStackSection() {
       </div>
 
       {activeGroup === 'all' ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {STACK_GROUPS.map((group) => {
-            const items = SKILLS.filter((s) => s.group === group.id);
+            const items = SKILLS_BY_GROUP[group.id];
             return (
               <section key={group.id} className="glass-panel flex flex-col p-6 sm:p-7">
                 <div
@@ -74,13 +81,13 @@ export function TechnicalStackSection() {
                   <div className="flex items-center gap-2.5">
                     <span
                       aria-hidden="true"
-                      className="h-2 w-2 rounded-full"
+                      className="h-4 w-[3px] rounded-[1px]"
                       style={{ backgroundColor: 'var(--crimson-400)' }}
                     />
-                    <h3 className="text-[19px] font-semibold tracking-[-0.015em]">{group.label}</h3>
+                    <h3 className="text-[20px] font-semibold tracking-[-0.015em]">{group.label}</h3>
                   </div>
                   <span
-                    className="rounded-full border px-3 py-0.5 text-[13px] font-medium tabular-nums"
+                    className="rounded-full border px-3 py-0.5 text-[13.5px] font-medium tabular-nums"
                     style={{
                       backgroundColor: 'var(--surface-chip)',
                       borderColor: 'var(--border-glass-subtle)',
@@ -95,7 +102,7 @@ export function TechnicalStackSection() {
                   {items.map((skill) => (
                     <li key={skill.name} className="flex items-start gap-3.5 py-3 first:pt-1 last:pb-0">
                       <span
-                        className="mt-0.5 flex h-8 min-w-[44px] shrink-0 items-center justify-center rounded-lg border px-2 text-[13px] font-semibold"
+                        className="mt-0.5 flex h-8 min-w-[46px] shrink-0 items-center justify-center rounded-lg border px-2 text-[13.5px] font-semibold"
                         style={{
                           backgroundColor: 'var(--surface-badge)',
                           borderColor: 'var(--border-glass-default)',
@@ -106,15 +113,15 @@ export function TechnicalStackSection() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                          <h4 className="text-[15.5px] font-semibold tracking-[-0.01em]">
+                          <h4 className="text-[16px] font-semibold tracking-[-0.01em]">
                             {skill.name}
                           </h4>
-                          <span className="text-[13px]" style={{ color: 'var(--text-eyebrow)' }}>
+                          <span className="text-[13.5px]" style={{ color: 'var(--text-eyebrow)' }}>
                             {skill.categoryLabel}
                           </span>
                         </div>
                         <p
-                          className="mt-1 text-[14px] leading-[1.58]"
+                          className="mt-1 text-[14.5px] leading-[1.58]"
                           style={{ color: 'var(--text-body)' }}
                         >
                           {skill.context}
@@ -128,7 +135,7 @@ export function TechnicalStackSection() {
           })}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filteredSkills.map((skill) => (
             <article
               key={skill.name}

@@ -11,7 +11,6 @@ export {
   PROJECTS,
   type ProjectCategory,
   type ProjectItem,
-  type ProjectSpecSection,
   type ProjectVisualConfig,
 } from './projects';
 export { RESUME_SKILL_GROUPS, SKILLS, type SkillItem } from './skills';

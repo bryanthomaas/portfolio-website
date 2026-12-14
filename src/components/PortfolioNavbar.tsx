@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, Menu, X } from 'lucide-react';
 import { PROFILE } from '../content';
-import { BrandLogo } from './BrandLogo';
 import { QuickSearchPopover } from './nav/QuickSearchPopover';
 
 export type SectionId = 'hero' | 'projects' | 'stack' | 'education' | 'experience' | 'contact';
@@ -88,24 +87,8 @@ export function PortfolioNavbar({
 
       <nav
         aria-label="Primary controls"
-        className="mx-auto flex w-full max-w-[1440px] items-center justify-between gap-3"
+        className="mx-auto flex w-full max-w-[1440px] items-center justify-end gap-3"
       >
-        {/* Top-left tucked brand emblem */}
-        <a
-          href="#hero"
-          aria-label={`${PROFILE.name} home`}
-          onClick={(e) => handleLinkClick(e, '#hero')}
-          className="hud-corner-chip pointer-events-auto flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-full px-2.5 py-1.5 pr-3.5 no-underline"
-        >
-          <BrandLogo size={30} />
-          <span
-            className="hidden whitespace-nowrap text-[13.5px] font-semibold tracking-[-0.015em] sm:inline"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {PROFILE.name}
-          </span>
-        </a>
-
         {/* Top-right tucked essential actions */}
         <div className="hud-corner-chip pointer-events-auto flex items-center gap-1.5 rounded-full p-1.5">
           <QuickSearchPopover

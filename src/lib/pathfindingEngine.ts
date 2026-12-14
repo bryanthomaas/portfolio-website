@@ -1,7 +1,7 @@
-export const SANDBOX_ROWS = 9;
-export const SANDBOX_COLS = 13;
+export const SANDBOX_ROWS = 8;
+export const SANDBOX_COLS = 16;
 export const SANDBOX_START = { r: 4, c: 1 } as const;
-export const SANDBOX_TARGET = { r: 4, c: 11 } as const;
+export const SANDBOX_TARGET = { r: 4, c: 14 } as const;
 
 export type TerrainType = 'empty' | 'wall' | 'swamp' | 'mountain';
 export type AlgoMode = 'astar' | 'dijkstra' | 'bfs' | 'greedy';
@@ -27,8 +27,9 @@ export function createDefaultTerrain(): Map<string, TerrainType> {
   ['2,5', '3,5', '5,5', '6,5'].forEach((k) => m.set(k, 'wall'));
   ['4,5', '4,6', '3,6', '5,6'].forEach((k) => m.set(k, 'mountain'));
   ['1,5', '1,6', '7,5', '7,6'].forEach((k) => m.set(k, 'swamp'));
-  ['2,9', '3,9', '4,8', '5,9', '6,9'].forEach((k) => m.set(k, 'wall'));
-  ['4,9'].forEach((k) => m.set(k, 'swamp'));
+  ['1,10', '2,10', '3,10', '5,10', '6,10'].forEach((k) => m.set(k, 'wall'));
+  ['4,10', '4,11'].forEach((k) => m.set(k, 'mountain'));
+  ['0,10', '7,10', '4,9'].forEach((k) => m.set(k, 'swamp'));
   return m;
 }
 

@@ -133,16 +133,26 @@ export function QuickSearchPopover({
             role="dialog"
             aria-modal="false"
             aria-label="Quick navigation and actions"
-            className="fixed inset-x-4 z-50 overflow-hidden rounded-[22px] border sm:left-auto sm:right-6 sm:w-[370px]"
+            className="fixed inset-x-4 z-50 overflow-hidden rounded-[22px] border sm:left-auto sm:right-6 sm:w-[376px]"
             style={{
               top: 'calc(4.6rem + env(safe-area-inset-top, 0px))',
-              backgroundColor: 'var(--surface-glass-dialog)',
+              backgroundColor: 'rgba(7, 11, 22, 0.97)',
               borderColor: 'var(--border-glass-default)',
-              boxShadow: '0 24px 64px rgba(2, 5, 12, 0.76), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
-              backdropFilter: 'blur(18px) saturate(150%)',
-              WebkitBackdropFilter: 'blur(18px) saturate(150%)',
+              boxShadow: '0 18px 42px rgba(2, 5, 12, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.22)',
             }}
           >
+            <div
+              className="px-4 pt-3 pb-2"
+              style={{ borderBottom: '1px solid var(--border-glass-subtle)' }}
+            >
+              <div className="text-[13.5px] font-semibold tracking-[-0.01em]" style={{ color: 'var(--text-primary)' }}>
+                Quick Search
+              </div>
+              <p className="mt-0.5 text-[12px]" style={{ color: 'var(--text-eyebrow)' }}>
+                Jump to a section, open the resume, or copy contact details.
+              </p>
+            </div>
+
             <div
               className="flex items-center gap-2.5 px-3.5 py-2.5"
               style={{ borderBottom: '1px solid var(--border-glass-subtle)' }}
