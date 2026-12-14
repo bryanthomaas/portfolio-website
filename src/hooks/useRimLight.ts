@@ -28,7 +28,7 @@ export function useRimLight(
       if (document.hidden) return;
 
       const state = motionRef.current;
-      if (state.introVeilOpaque || state.introMeadowHide > 0.5) return;
+      if (!state.introSettled) return;
 
       const vw = window.innerWidth;
       const vh = window.innerHeight;

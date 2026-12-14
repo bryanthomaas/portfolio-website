@@ -74,6 +74,8 @@ export function PortfolioNavbar({
       style={{
         top: 'calc(0.85rem + env(safe-area-inset-top, 0px))',
         opacity: uiVisible ? 1 : 0,
+        visibility: uiVisible ? 'visible' : 'hidden',
+        willChange: uiVisible ? 'auto' : 'opacity',
       }}
     >
       <a

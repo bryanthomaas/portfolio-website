@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import type { MutableRefObject } from 'react';
 import { createMeadowEmbers, createMeadowGeometry, ridgeYAt } from '../../lib/poppyGeometry';
-import { createPoppySprites } from '../../lib/poppySprites';
+import { createPoppySprites, type PoppySpriteSet } from '../../lib/poppySprites';
 import { computeVortexUniforms } from '../../lib/storyMath';
 import type { StoryMotionRef } from '../../types/story';
 
@@ -37,7 +37,6 @@ function buildFeatheredHillPlate(
     octx.globalAlpha = 1;
   }
 
-  // Darken the upper band slightly so silhouettes sit naturally against backlit mist
   const topShadow = octx.createLinearGradient(0, 0, 0, plateH * 0.56);
   topShadow.addColorStop(0, 'rgba(6, 7, 13, 0.82)');
   topShadow.addColorStop(0.55, 'rgba(9, 4, 9, 0.42)');
@@ -75,54 +74,81 @@ function buildFeatheredHillPlate(
   return off;
 }
 
-export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
+export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) {
+      motionRef.current.meadowReady = true;
+      return;
+    }
+
+    let cancelled = false;
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let sprites: PoppySpriteSet | null = null;
+    let { wisps, silhouettes, bokeh } = createMeadowGeometry(width < 768);
+    const embers = createMeadowEmbers(width, height);
+    let featheredPlate: HTMLCanvasElement | null = null;
+    let bottomAnchorGrad: CanvasGradient | null = null;
+    let texturesWarmedUp = false;
+    let needsPostWarmupClear = false;
+    let plateNeedsBuild = false;
+    let imgSettled = false;
 
     const hillsideImg = new Image();
     hillsideImg.decoding = 'async';
     hillsideImg.src = '/assets/crimson-hillside.png';
 
-    const sprites = createPoppySprites();
-
-    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    let { wisps, silhouettes, bokeh } = createMeadowGeometry(width < 768);
-    const embers = createMeadowEmbers(width, height);
-    let featheredPlate: HTMLCanvasElement | null = null;
-
-    const rebuildPlate = () => {
-      featheredPlate = buildFeatheredHillPlate(hillsideImg, width, height);
+    const markImgSettled = () => {
+      if (cancelled || imgSettled) return;
+      imgSettled = true;
+      plateNeedsBuild = true;
     };
 
-    hillsideImg.onload = () => {
-      window.requestAnimationFrame(rebuildPlate);
+    if (typeof hillsideImg.decode === 'function') {
+      hillsideImg.decode().then(markImgSettled, markImgSettled);
+    } else {
+      hillsideImg.onload = markImgSettled;
+      hillsideImg.onerror = markImgSettled;
+    }
+
+    const rebuildBottomGrad = () => {
+      const grad = ctx.createLinearGradient(0, height * 0.89, 0, height);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.84)');
+      bottomAnchorGrad = grad;
     };
 
     const resize = (force = false) => {
       const nextW = window.innerWidth;
       const nextH = window.innerHeight;
-      // Ignore small height-only resizes caused by mobile browser chrome toggling
       if (!force && isCoarse && Math.abs(nextW - width) <= 2 && Math.abs(nextH - height) < 140) {
         return;
       }
+      const prevMobile = width < 768;
+      const nextMobile = nextW < 768;
       const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1 : 1.25);
       width = nextW;
       height = nextH;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const geom = createMeadowGeometry(width < 768);
-      wisps = geom.wisps;
-      silhouettes = geom.silhouettes;
-      bokeh = geom.bokeh;
-      rebuildPlate();
+      rebuildBottomGrad();
+
+      if (!force && prevMobile !== nextMobile) {
+        const geom = createMeadowGeometry(nextMobile);
+        wisps = geom.wisps;
+        silhouettes = geom.silhouettes;
+        bokeh = geom.bokeh;
+      }
+      if (imgSettled) {
+        plateNeedsBuild = true;
+      }
     };
 
     resize(true);
@@ -134,12 +160,58 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
     let windTime = 0;
     let smoothExit = Math.max(0, motionRef.current.introMeadowHide);
     let wasBlank = true;
+    let bootFrameCount = 0;
+
+    // Pre-upload full-resolution plate & sprite bitmaps to GPU while behind the opaque intro veil
+    const warmupTextures = () => {
+      if (!sprites || !featheredPlate) return;
+      ctx.save();
+      ctx.globalAlpha = 0.01;
+      ctx.drawImage(featheredPlate, 0, height - featheredPlate.height);
+      for (let i = 0; i < sprites.silhouettes.length; i++) {
+        ctx.drawImage(sprites.silhouettes[i], i * 4, 0);
+      }
+      for (let i = 0; i < sprites.lensBokeh.length; i++) {
+        ctx.drawImage(sprites.lensBokeh[i], i * 4, 0);
+      }
+      ctx.restore();
+      texturesWarmedUp = true;
+      needsPostWarmupClear = true;
+      motionRef.current.meadowReady = true;
+    };
 
     const render = (now: number) => {
       rafId = window.requestAnimationFrame(render);
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
       lastNow = now;
       if (document.hidden) return;
+      bootFrameCount += 1;
+
+      // Spread one-time sprite generation, plate feathering, and GPU texture warmup across separate frames
+      if (!sprites) {
+        if (bootFrameCount >= 2) {
+          sprites = createPoppySprites();
+        }
+        return;
+      }
+
+      if (plateNeedsBuild) {
+        plateNeedsBuild = false;
+        featheredPlate = buildFeatheredHillPlate(hillsideImg, width, height);
+        texturesWarmedUp = false;
+        return;
+      }
+
+      if (!texturesWarmedUp && featheredPlate) {
+        warmupTextures();
+        return;
+      }
+
+      if (needsPostWarmupClear) {
+        ctx.clearRect(0, 0, width, height);
+        needsPostWarmupClear = false;
+        wasBlank = true;
+      }
 
       const state = motionRef.current;
       if (state.introVeilOpaque) return;
@@ -169,26 +241,63 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
 
         ctx.drawImage(featheredPlate, 0, plateTop);
 
+        // Batch grass wisps into two stroke paths (dark + backlit) instead of 360 individual strokes
+        ctx.lineWidth = 1.45;
+        ctx.strokeStyle = 'rgba(12, 16, 18, 0.84)';
+        ctx.beginPath();
         for (let i = 0; i < wisps.length; i++) {
           const g = wisps[i];
+          if (g.backlit) continue;
           const gx = g.xNorm * width - state.pointerX * 5;
           const gy = ridgeYAt(g.xNorm, width, height) + g.yOffsetNorm * height + slideDownPx + 10;
           if (gy - g.height > height + 20) continue;
-
           const gust = Math.sin(g.xNorm * 8.2 - windTime * 1.9 + g.phase);
           const bend = g.lean + (state.reducedMotion ? 0.04 : gust * 0.24);
           const tipX = gx + Math.sin(bend) * g.height;
           const tipY = gy - Math.cos(bend) * g.height;
-
-          ctx.lineWidth = g.thickness;
-          ctx.strokeStyle = g.backlit
-            ? 'rgba(54, 14, 24, 0.72)'
-            : 'rgba(12, 16, 18, 0.84)';
-          ctx.beginPath();
           ctx.moveTo(gx, gy + 4);
           ctx.quadraticCurveTo(gx + (tipX - gx) * 0.36, gy - g.height * 0.56, tipX, tipY);
-          ctx.stroke();
         }
+        ctx.stroke();
+
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(54, 14, 24, 0.72)';
+        ctx.beginPath();
+        for (let i = 0; i < wisps.length; i++) {
+          const g = wisps[i];
+          if (!g.backlit) continue;
+          const gx = g.xNorm * width - state.pointerX * 5;
+          const gy = ridgeYAt(g.xNorm, width, height) + g.yOffsetNorm * height + slideDownPx + 10;
+          if (gy - g.height > height + 20) continue;
+          const gust = Math.sin(g.xNorm * 8.2 - windTime * 1.9 + g.phase);
+          const bend = g.lean + (state.reducedMotion ? 0.04 : gust * 0.24);
+          const tipX = gx + Math.sin(bend) * g.height;
+          const tipY = gy - Math.cos(bend) * g.height;
+          ctx.moveTo(gx, gy + 4);
+          ctx.quadraticCurveTo(gx + (tipX - gx) * 0.36, gy - g.height * 0.56, tipX, tipY);
+        }
+        ctx.stroke();
+
+        // Batch all silhouette stems into one path before drawing bud sprites
+        ctx.strokeStyle = 'rgba(16, 18, 18, 0.78)';
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        for (let i = 0; i < silhouettes.length; i++) {
+          const s = silhouettes[i];
+          const baseX = s.xNorm * width - state.pointerX * 9;
+          const baseY = ridgeYAt(s.xNorm, width, height) + s.yOffsetNorm * height + slideDownPx + 12;
+          if (baseY - s.stemHeight * 2 > height + 60) continue;
+
+          const gust =
+            Math.sin(s.xNorm * 7.4 - windTime * 1.75 + s.phase) +
+            0.38 * Math.sin(s.xNorm * 15.2 - windTime * 2.9 + s.phase * 1.4);
+          const bend = (state.reducedMotion ? 0.04 : gust * 0.16 * s.stiffness) + 0.04;
+          const tipX = baseX + Math.sin(bend) * s.stemHeight;
+          const tipY = baseY - Math.cos(bend) * s.stemHeight;
+          ctx.moveTo(baseX, baseY + 3);
+          ctx.quadraticCurveTo(baseX + (tipX - baseX) * 0.36, baseY - s.stemHeight * 0.55, tipX, tipY);
+        }
+        ctx.stroke();
 
         for (let i = 0; i < silhouettes.length; i++) {
           const s = silhouettes[i];
@@ -202,13 +311,6 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
           const bend = (state.reducedMotion ? 0.04 : gust * 0.16 * s.stiffness) + 0.04;
           const tipX = baseX + Math.sin(bend) * s.stemHeight;
           const tipY = baseY - Math.cos(bend) * s.stemHeight;
-
-          ctx.strokeStyle = 'rgba(16, 18, 18, 0.78)';
-          ctx.lineWidth = 1.05;
-          ctx.beginPath();
-          ctx.moveTo(baseX, baseY + 3);
-          ctx.quadraticCurveTo(baseX + (tipX - baseX) * 0.36, baseY - s.stemHeight * 0.55, tipX, tipY);
-          ctx.stroke();
 
           ctx.save();
           ctx.translate(tipX, tipY);
@@ -266,12 +368,10 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
           ctx.restore();
         }
 
-        // Subtle dark anchor vignette at the very bottom viewport rim
-        const bottomAnchor = ctx.createLinearGradient(0, height * 0.89, 0, height);
-        bottomAnchor.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        bottomAnchor.addColorStop(1, 'rgba(0, 0, 0, 0.84)');
-        ctx.fillStyle = bottomAnchor;
-        ctx.fillRect(0, height * 0.89, width, height * 0.11);
+        if (bottomAnchorGrad) {
+          ctx.fillStyle = bottomAnchorGrad;
+          ctx.fillRect(0, height * 0.89, width, height * 0.11);
+        }
       }
 
       const targetX = vortex.centerX * width;
@@ -322,6 +422,7 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
 
     rafId = window.requestAnimationFrame(render);
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
     };
@@ -335,4 +436,4 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
       style={{ zIndex: 1 }}
     />
   );
-}
+});

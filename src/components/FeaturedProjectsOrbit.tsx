@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -17,11 +17,12 @@ const CATEGORY_FILTERS: readonly { readonly id: CategoryFilter; readonly label: 
   { id: 'hardware-rf', label: 'Embedded & RF' },
 ];
 
-export function FeaturedProjectsOrbit() {
+export const FeaturedProjectsOrbit = memo(function FeaturedProjectsOrbit() {
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>('all');
   const sectionRef = useRef<HTMLElement>(null);
   const pinStageRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const hasMountedRef = useRef(false);
 
   const visibleProjects = useMemo(() => {
     if (selectedCategory === 'all') return PROJECTS;
@@ -117,7 +118,11 @@ export function FeaturedProjectsOrbit() {
         }
       );
 
-      window.requestAnimationFrame(() => ScrollTrigger.refresh());
+      if (hasMountedRef.current) {
+        window.requestAnimationFrame(() => ScrollTrigger.refresh());
+      } else {
+        hasMountedRef.current = true;
+      }
     },
     { scope: sectionRef, dependencies: [selectedCategory], revertOnUpdate: true }
   );
@@ -176,4 +181,4 @@ export function FeaturedProjectsOrbit() {
       </div>
     </section>
   );
-}
+});

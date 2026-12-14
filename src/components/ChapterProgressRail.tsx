@@ -169,7 +169,12 @@ export function ChapterProgressRail({ activeSection, uiVisible, onNavigate }: Ch
         }
       }}
       className="fixed top-1/2 right-4 z-30 hidden -translate-y-1/2 items-center transition-opacity duration-500 lg:flex"
-      style={{ opacity: uiVisible ? 1 : 0, pointerEvents: uiVisible ? 'auto' : 'none' }}
+      style={{
+        opacity: uiVisible ? 1 : 0,
+        visibility: uiVisible ? 'visible' : 'hidden',
+        pointerEvents: uiVisible ? 'auto' : 'none',
+        willChange: uiVisible ? 'auto' : 'opacity',
+      }}
     >
       <div
         ref={panelRef}

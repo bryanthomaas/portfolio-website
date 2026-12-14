@@ -140,7 +140,7 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
           observer.disconnect();
         }
       },
-      { rootMargin: '120px 0px' }
+      { rootMargin: '0px', threshold: 0.12 }
     );
 
     observer.observe(node);

@@ -10,6 +10,10 @@
   box-sizing: border-box;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 html,
 body {
   margin: 0;
@@ -268,6 +272,28 @@ section[id] {
   }
 }
 
+.hud-corner-chip .btn-surface {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Suspend GPU backdrop-filter passes while the intro shockwave and hero entrance animate over live canvases */
+.intro-active .btn-surface,
+.intro-active .scroll-cue-pill,
+.intro-active .hud-corner-chip,
+.intro-active .chapter-spine-trigger {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.intro-active .hud-corner-chip {
+  background: rgba(4, 8, 17, 0.82);
+}
+
+.intro-active .btn-surface {
+  background-color: rgba(14, 21, 38, 0.82);
+}
+
 .hero-kicker-rule {
   display: block;
   width: 48px;
@@ -275,14 +301,6 @@ section[id] {
   border-radius: 9999px;
   background: linear-gradient(90deg, var(--crimson-500) 0%, var(--crimson-300) 65%, var(--ice-pure) 100%);
   box-shadow: 0 0 14px rgba(255, 46, 76, 0.55);
-  clip-path: inset(0 0 0 0);
-  transition: clip-path 520ms var(--ease-out-quart);
-}
-
-@starting-style {
-  .hero-kicker-rule {
-    clip-path: inset(0 100% 0 0);
-  }
 }
 
 .chapter-spine-trigger {

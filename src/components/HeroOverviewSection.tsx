@@ -11,10 +11,15 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 interface HeroOverviewSectionProps {
   readonly uiVisible: boolean;
+  readonly showSandbox?: boolean;
   readonly onNavigate: (selector: string) => void;
 }
 
-export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSectionProps) {
+export function HeroOverviewSection({
+  uiVisible,
+  showSandbox = true,
+  onNavigate,
+}: HeroOverviewSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const heroCopyRef = useRef<HTMLDivElement>(null);
   const sandboxPinRef = useRef<HTMLDivElement>(null);
@@ -36,46 +41,50 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
     () => {
       if (!heroCopyRef.current) return;
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const rule = heroCopyRef.current.querySelector('.hero-kicker-rule');
-      const title = heroCopyRef.current.querySelector('.hero-reveal-line');
+      const rule = heroCopyRef.current.querySelector<HTMLElement>('.hero-kicker-rule');
+      const title = heroCopyRef.current.querySelector<HTMLElement>('.hero-reveal-line');
       const items = gsap.utils.toArray<HTMLElement>('.hero-fade-item', heroCopyRef.current);
+      const cue = heroCopyRef.current.querySelector<HTMLElement>('.scroll-cue-btn');
+      const animTargets = [title, ...items].filter(Boolean) as HTMLElement[];
 
       if (!uiVisible) {
-        gsap.set(heroCopyRef.current, { autoAlpha: 0 });
+        // Keep opacity at 0.001 (invisible in 8-bit) while behind the black intro veil so Chrome pre-rasterizes
+        // the 132px display heading, shadows, and button backdrop layers before the reveal frame.
+        gsap.set(heroCopyRef.current, { opacity: 1, pointerEvents: 'none' });
+        gsap.set(animTargets, { opacity: 0.001, willChange: 'transform, opacity' });
+        if (title) gsap.set(title, { y: 26 });
+        gsap.set(items, { y: 16 });
+        if (rule) gsap.set(rule, { scaleX: 0.001, transformOrigin: 'center center', willChange: 'transform' });
+        if (cue) gsap.set(cue, { opacity: 0.001 });
         return;
       }
 
       if (reduced) {
-        gsap.set(heroCopyRef.current, { autoAlpha: 1 });
-        gsap.set([title, ...items], { opacity: 1, y: 0 });
-        if (rule) gsap.set(rule, { clipPath: 'inset(0 0% 0 0)' });
+        gsap.set(heroCopyRef.current, { opacity: 1, pointerEvents: 'auto' });
+        gsap.set(animTargets, { opacity: 1, y: 0, clearProps: 'willChange' });
+        if (cue) gsap.set(cue, { opacity: 1 });
+        if (rule) gsap.set(rule, { scaleX: 1, transformOrigin: 'center center' });
         return;
       }
 
-      gsap.set(heroCopyRef.current, { autoAlpha: 1 });
-      const tl = gsap.timeline();
+      gsap.set(heroCopyRef.current, { opacity: 1, pointerEvents: 'auto' });
+      const tl = gsap.timeline({
+        onComplete: () => {
+          gsap.set(animTargets, { clearProps: 'willChange,transform' });
+          if (rule) gsap.set(rule, { clearProps: 'willChange' });
+          if (cue) gsap.set(cue, { clearProps: 'opacity' });
+        },
+      });
       if (rule) {
-        tl.fromTo(
-          rule,
-          { clipPath: 'inset(0 100% 0 0)' },
-          { clipPath: 'inset(0 0% 0 0)', duration: 0.56, ease: 'power3.out' },
-          0
-        );
+        tl.to(rule, { scaleX: 1, duration: 0.52, ease: 'power3.out' }, 0);
       }
       if (title) {
-        tl.fromTo(
-          title,
-          { y: 28, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.72, ease: 'power3.out' },
-          0.08
-        );
+        tl.to(title, { y: 0, opacity: 1, duration: 0.68, ease: 'power3.out' }, 0.06);
       }
-      tl.fromTo(
-        items,
-        { y: 18, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.6, stagger: 0.075, ease: 'power2.out' },
-        0.16
-      );
+      tl.to(items, { y: 0, opacity: 1, duration: 0.56, stagger: 0.07, ease: 'power2.out' }, 0.14);
+      if (cue) {
+        tl.to(cue, { opacity: 1, duration: 0.45, ease: 'power2.out' }, 0.34);
+      }
     },
     { scope: sectionRef, dependencies: [uiVisible] }
   );
@@ -83,6 +92,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
   // Gentle GSAP pin dwell (~650px) so visitors naturally pause and interact with the 3D Sandbox
   useGSAP(
     () => {
+      if (!showSandbox) return;
       const mm = gsap.matchMedia();
       mm.add(
         {
@@ -117,7 +127,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
         }
       );
     },
-    { scope: sectionRef }
+    { scope: sectionRef, dependencies: [showSandbox], revertOnUpdate: true }
   );
 
   return (
@@ -231,47 +241,49 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
       </div>
 
       {/* Enlarged 3D Pathfinding Sandbox with gentle GSAP pin dwell */}
-      <div id="sandbox" className="mx-auto w-full max-w-[1260px] px-3.5 py-8 sm:px-8 sm:py-10 lg:py-16">
-        <div ref={sandboxPinRef} className="w-full">
-          <div className="glass-panel p-4 sm:p-8">
-            <AlgoSandbox3D />
+      {showSandbox && (
+        <div id="sandbox" className="mx-auto w-full max-w-[1260px] px-3.5 py-8 sm:px-8 sm:py-10 lg:py-16">
+          <div ref={sandboxPinRef} className="w-full">
+            <div className="glass-panel p-4 sm:p-8">
+              <AlgoSandbox3D />
 
-            <div
-              className="mt-5 hidden items-center justify-between gap-4 pt-3.5 lg:flex"
-              style={{ borderTop: '1px solid var(--border-glass-subtle)' }}
-            >
-              <div className="flex flex-1 items-center gap-3">
-                <span className="text-[13px] font-medium" style={{ color: 'var(--text-eyebrow)' }}>
-                  Try painting obstacles, or keep scrolling
-                </span>
-                <div
-                  aria-hidden="true"
-                  className="h-[3px] max-w-[200px] flex-1 overflow-hidden rounded-full"
-                  style={{ backgroundColor: 'rgba(233, 241, 252, 0.14)' }}
-                >
-                  <div
-                    ref={dwellFillRef}
-                    className="h-full w-full rounded-full"
-                    style={{
-                      transform: 'scaleX(0)',
-                      background: 'linear-gradient(90deg, var(--crimson-500) 0%, var(--ice-pure) 100%)',
-                    }}
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onNavigate('#projects')}
-                className="btn btn-ghost btn-sm"
+              <div
+                className="mt-5 hidden items-center justify-between gap-4 pt-3.5 lg:flex"
+                style={{ borderTop: '1px solid var(--border-glass-subtle)' }}
               >
-                <span>Skip to Projects</span>
-                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+                <div className="flex flex-1 items-center gap-3">
+                  <span className="text-[13px] font-medium" style={{ color: 'var(--text-eyebrow)' }}>
+                    Try painting obstacles, or keep scrolling
+                  </span>
+                  <div
+                    aria-hidden="true"
+                    className="h-[3px] max-w-[200px] flex-1 overflow-hidden rounded-full"
+                    style={{ backgroundColor: 'rgba(233, 241, 252, 0.14)' }}
+                  >
+                    <div
+                      ref={dwellFillRef}
+                      className="h-full w-full rounded-full"
+                      style={{
+                        transform: 'scaleX(0)',
+                        background: 'linear-gradient(90deg, var(--crimson-500) 0%, var(--ice-pure) 100%)',
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('#projects')}
+                  className="btn btn-ghost btn-sm"
+                >
+                  <span>Skip to Projects</span>
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </section>
   );
 }

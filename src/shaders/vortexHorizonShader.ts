@@ -27,6 +27,7 @@ uniform float u_gravityRipples;
 uniform float u_coronaEclipse;
 uniform float u_introFlare;
 uniform float u_introPulse;
+uniform sampler2D u_noiseTex;
 
 float hash31(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -34,24 +35,15 @@ float hash31(vec3 p) {
   return fract((p.x + p.y) * p.z);
 }
 
+// Single-tap hardware-bilinear 3D value noise using a 256x256 dual-slice texture.
+// Replaces 8 scalar hash31 calls per octave to slash HLSL compile time and GPU ALU cost.
 float noise3(vec3 x) {
   vec3 i = floor(x);
   vec3 f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
-
-  return mix(
-    mix(
-      mix(hash31(i + vec3(0.0, 0.0, 0.0)), hash31(i + vec3(1.0, 0.0, 0.0)), f.x),
-      mix(hash31(i + vec3(0.0, 1.0, 0.0)), hash31(i + vec3(1.0, 1.0, 0.0)), f.x),
-      f.y
-    ),
-    mix(
-      mix(hash31(i + vec3(0.0, 0.0, 1.0)), hash31(i + vec3(1.0, 0.0, 1.0)), f.x),
-      mix(hash31(i + vec3(0.0, 1.0, 1.0)), hash31(i + vec3(1.0, 1.0, 1.0)), f.x),
-      f.y
-    ),
-    f.z
-  );
+  vec2 uv = (i.xy + vec2(37.0, 17.0) * i.z) + f.xy;
+  vec2 rg = texture2D(u_noiseTex, (uv + 0.5) / 256.0).rg;
+  return mix(rg.x, rg.y, f.z);
 }
 
 float fbmLow(vec3 p) {

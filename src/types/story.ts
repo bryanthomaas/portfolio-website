@@ -7,4 +7,7 @@ export interface StoryMotionRef {
   introPulse: number;
   introMeadowHide: number;
   introVeilOpaque: boolean;
+  stageReady: boolean;
+  meadowReady: boolean;
+  introSettled: boolean;
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -7,7 +7,7 @@ import { renderHighlightedCopy } from '../lib/highlightMetrics';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-export function ExperienceSection() {
+export const ExperienceSection = memo(function ExperienceSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -131,8 +131,6 @@ export function ExperienceSection() {
           }
         }
       );
-
-      window.requestAnimationFrame(() => ScrollTrigger.refresh());
     },
     { scope: sectionRef }
   );
@@ -389,4 +387,4 @@ export function ExperienceSection() {
       </div>
     </section>
   );
-}
+});

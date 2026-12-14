@@ -115,7 +115,11 @@ function buildLensBokehSprite(tone: AtmosphericTone, radius: number, blurPx: num
   return canvas;
 }
 
+let cachedSpriteSet: PoppySpriteSet | null = null;
+
 export function createPoppySprites(): PoppySpriteSet {
+  if (cachedSpriteSet) return cachedSpriteSet;
+
   const silhouettes = [
     buildSilhouetteSprite(TONES[0], false),
     buildSilhouetteSprite(TONES[1], true),
@@ -130,5 +134,6 @@ export function createPoppySprites(): PoppySpriteSet {
     buildLensBokehSprite(TONES[3], 42, 14),
   ];
 
-  return { silhouettes, lensBokeh };
+  cachedSpriteSet = { silhouettes, lensBokeh };
+  return cachedSpriteSet;
 }

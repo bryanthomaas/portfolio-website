@@ -30,7 +30,7 @@ export function useLenisGsap() {
     };
 
     gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
+    gsap.ticker.lagSmoothing(500, 33);
 
     return () => {
       gsap.ticker.remove(onTick);
