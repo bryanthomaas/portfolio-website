@@ -68,21 +68,25 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
     // Lock scroll via event interception rather than body.style.overflow so reveal never causes a scrollbar reflow
     const blockScroll = (e: Event) => {
       e.preventDefault();
+      e.stopImmediatePropagation();
     };
     const blockScrollKey = (e: KeyboardEvent) => {
-      if (SCROLL_KEYS.has(e.code)) e.preventDefault();
+      if (SCROLL_KEYS.has(e.code)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
     };
     let scrollLocked = true;
-    window.addEventListener('wheel', blockScroll, { passive: false });
-    window.addEventListener('touchmove', blockScroll, { passive: false });
-    window.addEventListener('keydown', blockScrollKey);
+    window.addEventListener('wheel', blockScroll, { passive: false, capture: true });
+    window.addEventListener('touchmove', blockScroll, { passive: false, capture: true });
+    window.addEventListener('keydown', blockScrollKey, { capture: true });
 
     const unlockScroll = () => {
       if (!scrollLocked) return;
       scrollLocked = false;
-      window.removeEventListener('wheel', blockScroll);
-      window.removeEventListener('touchmove', blockScroll);
-      window.removeEventListener('keydown', blockScrollKey);
+      window.removeEventListener('wheel', blockScroll, { capture: true });
+      window.removeEventListener('touchmove', blockScroll, { capture: true });
+      window.removeEventListener('keydown', blockScrollKey, { capture: true });
     };
     unlockScrollRef.current = unlockScroll;
 
@@ -192,14 +196,21 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
       tl.call(
         () => {
           unlockScroll();
+        },
+        undefined,
+        'ignite+=0.14'
+      );
+
+      tl.call(
+        () => {
           onRevealHero();
         },
         undefined,
-        'ignite+=0.48'
+        'ignite+=0.42'
       );
 
       // Keep IntroLoader mounted invisibly until hero entrance finishes so React unmount never collides with reveal
-      tl.to({}, { duration: 0.36 }, 'ignite+=1.15');
+      tl.to({}, { duration: 0.25 }, 'ignite+=1.05');
     };
 
     const startSequence = () => {

@@ -48,12 +48,8 @@ float noise3(vec3 x) {
 
 float fbmLow(vec3 p) {
   float value = 0.0;
-  float amp = 0.54;
-#ifdef MOBILE_QUALITY
+  float amp = 0.56;
   for (int i = 0; i < 2; i++) {
-#else
-  for (int i = 0; i < 3; i++) {
-#endif
     value += amp * noise3(p);
     p = p * 2.04 + vec3(13.7, 7.1, 19.3);
     amp *= 0.5;
@@ -63,11 +59,11 @@ float fbmLow(vec3 p) {
 
 float fbmMain(vec3 p) {
   float value = 0.0;
-  float amp = 0.52;
+  float amp = 0.54;
 #ifdef MOBILE_QUALITY
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < 2; i++) {
 #else
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 3; i++) {
 #endif
     value += amp * noise3(p);
     p = p * 2.03 + vec3(13.7, 7.1, 19.3);
@@ -127,11 +123,9 @@ void main() {
     log(diskR + 0.075) * mix(2.1, 3.3, u_warpPlunge) - u_rotPhase * (0.65 + u_warpPlunge * 0.65)
   );
 
-  vec3 warp = vec3(
-    fbmLow(spiralCoord + vec3(1.7, 4.2, 0.8)),
-    fbmLow(spiralCoord + vec3(8.3, 2.8, 3.4)),
-    fbmLow(spiralCoord + vec3(3.1, 7.9, 6.2))
-  );
+  float wx = fbmLow(spiralCoord + vec3(1.7, 4.2, 0.8));
+  float wy = fbmLow(spiralCoord + vec3(8.3, 2.8, 3.4));
+  vec3 warp = vec3(wx, wy, wx * 0.62 - wy * 0.38 + 0.36);
   float cloudBase = fbmMain(spiralCoord + 1.65 * (warp - 0.45));
   float fibrous = fbmLow(spiralCoord * 2.1 - 1.15 * warp + vec3(0.0, 0.0, u_rotPhase * 0.42));
   float cloudDensity = smoothstep(0.28, 0.88, cloudBase * 0.66 + fibrous * 0.46);

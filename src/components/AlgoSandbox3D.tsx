@@ -97,24 +97,30 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
       setVisitedSet(new Set());
       setPathSet(new Set());
 
-      result.visitedOrder.forEach((nKey, idx) => {
+      // Batch 3 scanned tiles per step (36ms) instead of 1 tile per 14ms to cut React re-renders 3x
+      const chunkSize = 3;
+      const visitedSteps = Math.ceil(result.visitedOrder.length / chunkSize);
+      for (let step = 0; step < visitedSteps; step++) {
+        const end = Math.min(result.visitedOrder.length, (step + 1) * chunkSize);
         timeoutsRef.current.push(
-          window.setTimeout(() => setVisitedSet((prev) => new Set(prev).add(nKey)), idx * 14)
+          window.setTimeout(() => {
+            setVisitedSet(new Set(result.visitedOrder.slice(0, end)));
+          }, step * 36)
         );
-      });
+      }
 
-      const pathStartDelay = result.visitedOrder.length * 14 + 40;
+      const pathStartDelay = visitedSteps * 36 + 40;
       if (result.found) {
         result.finalPath.forEach((nKey, idx) => {
           timeoutsRef.current.push(
             window.setTimeout(
               () => setPathSet((prev) => new Set(prev).add(nKey)),
-              pathStartDelay + idx * 28
+              pathStartDelay + idx * 32
             )
           );
         });
         timeoutsRef.current.push(
-          window.setTimeout(() => setIsRunning(false), pathStartDelay + result.finalPath.length * 28 + 30)
+          window.setTimeout(() => setIsRunning(false), pathStartDelay + result.finalPath.length * 32 + 30)
         );
       } else {
         timeoutsRef.current.push(window.setTimeout(() => setIsRunning(false), pathStartDelay + 30));
@@ -135,8 +141,8 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting) && !hasSolvedInitialRef.current) {
           hasSolvedInitialRef.current = true;
-          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          executeSimulation(terrain, algo, !reduced);
+          // Show initial optimal route in a single render so scrolling into the sandbox never drops frames
+          executeSimulation(terrain, algo, false);
           observer.disconnect();
         }
       },

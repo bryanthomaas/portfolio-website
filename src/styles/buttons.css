@@ -42,8 +42,8 @@
     background-color: var(--surface-glass-1);
     border-color: var(--border-glass-default);
     color: var(--text-primary);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   .btn-ghost {

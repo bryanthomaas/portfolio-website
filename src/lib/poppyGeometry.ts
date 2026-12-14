@@ -58,7 +58,7 @@ export function createMeadowGeometry(isMobile: boolean) {
     return (seed - 1) / 2147483646;
   };
 
-  const wispCount = isMobile ? 190 : 360;
+  const wispCount = isMobile ? 95 : 185;
   const wisps: GrassWisp[] = Array.from({ length: wispCount }, () => {
     const nearCrest = rand() < 0.62;
     return {
@@ -72,7 +72,7 @@ export function createMeadowGeometry(isMobile: boolean) {
     };
   });
 
-  const silhouetteCount = isMobile ? 54 : 96;
+  const silhouetteCount = isMobile ? 28 : 54;
   const silhouettes: SilhouetteBloom[] = Array.from({ length: silhouetteCount }, () => {
     const yOffsetNorm = 0.004 + rand() * 0.12;
     const depthScale = 0.65 + (yOffsetNorm / 0.12) * 0.75;
@@ -89,7 +89,7 @@ export function createMeadowGeometry(isMobile: boolean) {
   });
   silhouettes.sort((a, b) => a.yOffsetNorm - b.yOffsetNorm);
 
-  const bokehCount = isMobile ? 14 : 26;
+  const bokehCount = isMobile ? 10 : 18;
   const bokeh: BokehBloom[] = Array.from({ length: bokehCount }, (_, idx) => {
     const cornerBiased = idx < Math.floor(bokehCount * 0.72);
     const leftSide = rand() < 0.5;
@@ -116,7 +116,7 @@ export function createMeadowGeometry(isMobile: boolean) {
 }
 
 export function createMeadowEmbers(width: number, height: number): MeadowEmber[] {
-  const count = width < 768 ? 26 : 48;
+  const count = width < 768 ? 14 : 24;
   return Array.from({ length: count }, (_, idx) => ({
     x: ((idx * 97) % 100) * 0.01 * width,
     y: height * (0.26 + ((idx * 53) % 68) * 0.01),

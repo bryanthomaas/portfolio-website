@@ -8,7 +8,6 @@ export function useRimLight(
   motionRef: MutableRefObject<StoryMotionRef>
 ) {
   useEffect(() => {
-    // Skip dynamic rim-light writes on touch devices and reduced motion
     if (
       window.matchMedia('(pointer: coarse)').matches ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -17,45 +16,22 @@ export function useRimLight(
     }
 
     let rafId = 0;
-    let lastScroll = -1;
-    let lastPtrX = Number.NaN;
-    let lastPtrY = Number.NaN;
-    let lastW = 0;
-    let lastH = 0;
 
-    const tick = () => {
-      rafId = window.requestAnimationFrame(tick);
+    const flush = () => {
+      rafId = 0;
       if (document.hidden) return;
-
       const state = motionRef.current;
       if (!state.introSettled) return;
-
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      if (
-        Math.abs(state.scrollProgress - lastScroll) < 0.0004 &&
-        Math.abs(state.pointerX - lastPtrX) < 0.002 &&
-        Math.abs(state.pointerY - lastPtrY) < 0.002 &&
-        vw === lastW &&
-        vh === lastH
-      ) {
-        return;
-      }
-
-      lastScroll = state.scrollProgress;
-      lastPtrX = state.pointerX;
-      lastPtrY = state.pointerY;
-      lastW = vw;
-      lastH = vh;
 
       const root = scopeRef.current;
       if (!root) return;
 
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
       const u = computeVortexUniforms(state.scrollProgress, state.pointerX, state.pointerY);
       const vortexPxX = u.centerX * vw;
       const vortexPxY = (1 - u.centerY) * vh;
 
-      // Batch all DOM measurements before any style writes to avoid layout thrashing
       const panels = root.querySelectorAll<HTMLElement>('.glass-panel');
       const updates: { el: HTMLElement; x: string; y: string; a: string }[] = [];
 
@@ -82,7 +58,21 @@ export function useRimLight(
       }
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    // Event-driven rAF coalescing so idle CPU cost is zero when the visitor is not scrolling or moving the pointer
+    const schedule = () => {
+      if (rafId !== 0 || !motionRef.current.introSettled) return;
+      rafId = window.requestAnimationFrame(flush);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('pointermove', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('pointermove', schedule);
+      window.removeEventListener('resize', schedule);
+    };
   }, [scopeRef, motionRef]);
 }

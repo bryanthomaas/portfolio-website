@@ -12,7 +12,7 @@ export function ProjectOrbitCard({ project }: ProjectOrbitCardProps) {
       <div>
         <ProjectVisual project={project} />
 
-        <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="mt-4 flex flex-col items-start justify-between gap-3 sm:flex-row">
           <div className="min-w-0 flex-1">
             <h3
               className="text-[22px] leading-snug font-bold tracking-[-0.015em]"

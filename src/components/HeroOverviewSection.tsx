@@ -11,15 +11,10 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 interface HeroOverviewSectionProps {
   readonly uiVisible: boolean;
-  readonly showSandbox?: boolean;
   readonly onNavigate: (selector: string) => void;
 }
 
-export function HeroOverviewSection({
-  uiVisible,
-  showSandbox = true,
-  onNavigate,
-}: HeroOverviewSectionProps) {
+export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const heroCopyRef = useRef<HTMLDivElement>(null);
   const sandboxPinRef = useRef<HTMLDivElement>(null);
@@ -92,7 +87,6 @@ export function HeroOverviewSection({
   // Gentle GSAP pin dwell (~650px) so visitors naturally pause and interact with the 3D Sandbox
   useGSAP(
     () => {
-      if (!showSandbox) return;
       const mm = gsap.matchMedia();
       mm.add(
         {
@@ -127,7 +121,7 @@ export function HeroOverviewSection({
         }
       );
     },
-    { scope: sectionRef, dependencies: [showSandbox], revertOnUpdate: true }
+    { scope: sectionRef }
   );
 
   return (
@@ -241,49 +235,47 @@ export function HeroOverviewSection({
       </div>
 
       {/* Enlarged 3D Pathfinding Sandbox with gentle GSAP pin dwell */}
-      {showSandbox && (
-        <div id="sandbox" className="mx-auto w-full max-w-[1260px] px-3.5 py-8 sm:px-8 sm:py-10 lg:py-16">
-          <div ref={sandboxPinRef} className="w-full">
-            <div className="glass-panel p-4 sm:p-8">
-              <AlgoSandbox3D />
+      <div id="sandbox" className="mx-auto w-full max-w-[1260px] px-3.5 py-8 sm:px-8 sm:py-10 lg:py-16">
+        <div ref={sandboxPinRef} className="w-full">
+          <div className="glass-panel p-4 sm:p-8">
+            <AlgoSandbox3D />
 
-              <div
-                className="mt-5 hidden items-center justify-between gap-4 pt-3.5 lg:flex"
-                style={{ borderTop: '1px solid var(--border-glass-subtle)' }}
-              >
-                <div className="flex flex-1 items-center gap-3">
-                  <span className="text-[13px] font-medium" style={{ color: 'var(--text-eyebrow)' }}>
-                    Try painting obstacles, or keep scrolling
-                  </span>
-                  <div
-                    aria-hidden="true"
-                    className="h-[3px] max-w-[200px] flex-1 overflow-hidden rounded-full"
-                    style={{ backgroundColor: 'rgba(233, 241, 252, 0.14)' }}
-                  >
-                    <div
-                      ref={dwellFillRef}
-                      className="h-full w-full rounded-full"
-                      style={{
-                        transform: 'scaleX(0)',
-                        background: 'linear-gradient(90deg, var(--crimson-500) 0%, var(--ice-pure) 100%)',
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigate('#projects')}
-                  className="btn btn-ghost btn-sm"
+            <div
+              className="mt-5 hidden items-center justify-between gap-4 pt-3.5 lg:flex"
+              style={{ borderTop: '1px solid var(--border-glass-subtle)' }}
+            >
+              <div className="flex flex-1 items-center gap-3">
+                <span className="text-[13px] font-medium" style={{ color: 'var(--text-eyebrow)' }}>
+                  Try painting obstacles, or keep scrolling
+                </span>
+                <div
+                  aria-hidden="true"
+                  className="h-[3px] max-w-[200px] flex-1 overflow-hidden rounded-full"
+                  style={{ backgroundColor: 'rgba(233, 241, 252, 0.14)' }}
                 >
-                  <span>Skip to Projects</span>
-                  <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+                  <div
+                    ref={dwellFillRef}
+                    className="h-full w-full rounded-full"
+                    style={{
+                      transform: 'scaleX(0)',
+                      background: 'linear-gradient(90deg, var(--crimson-500) 0%, var(--ice-pure) 100%)',
+                    }}
+                  />
+                </div>
               </div>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('#projects')}
+                className="btn btn-ghost btn-sm"
+              >
+                <span>Skip to Projects</span>
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
           </div>
         </div>
-      )}
+      </div>
     </section>
   );
 }

@@ -95,6 +95,8 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
     const embers = createMeadowEmbers(width, height);
     let featheredPlate: HTMLCanvasElement | null = null;
     let bottomAnchorGrad: CanvasGradient | null = null;
+    let wrapHazeGrad: CanvasGradient | null = null;
+    let wrapRadius = Math.max(240, height * 0.38);
     let texturesWarmedUp = false;
     let needsPostWarmupClear = false;
     let plateNeedsBuild = false;
@@ -117,11 +119,18 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       hillsideImg.onerror = markImgSettled;
     }
 
-    const rebuildBottomGrad = () => {
+    const rebuildGradients = () => {
       const grad = ctx.createLinearGradient(0, height * 0.89, 0, height);
       grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
       grad.addColorStop(1, 'rgba(0, 0, 0, 0.84)');
       bottomAnchorGrad = grad;
+
+      wrapRadius = Math.max(240, height * 0.38);
+      const haze = ctx.createRadialGradient(0, 0, wrapRadius * 0.08, 0, 0, wrapRadius);
+      haze.addColorStop(0, 'rgba(234, 242, 255, 0.16)');
+      haze.addColorStop(0.42, 'rgba(239, 29, 54, 0.11)');
+      haze.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      wrapHazeGrad = haze;
     };
 
     const resize = (force = false) => {
@@ -132,13 +141,14 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       }
       const prevMobile = width < 768;
       const nextMobile = nextW < 768;
-      const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1 : 1.25);
+      // Soft meadow bokeh does not benefit from >1x backing resolution
+      const dpr = Math.min(window.devicePixelRatio || 1, isCoarse || nextMobile ? 0.65 : 0.85);
       width = nextW;
       height = nextH;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      rebuildBottomGrad();
+      rebuildGradients();
 
       if (!force && prevMobile !== nextMobile) {
         const geom = createMeadowGeometry(nextMobile);
@@ -157,6 +167,9 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
 
     let rafId = 0;
     let lastNow = performance.now();
+    let lastDrawNow = 0;
+    let lastScrollSeen = motionRef.current.scrollProgress;
+    let activeUntilNow = 0;
     let windTime = 0;
     let smoothExit = Math.max(0, motionRef.current.introMeadowHide);
     let wasBlank = true;
@@ -182,12 +195,9 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
 
     const render = (now: number) => {
       rafId = window.requestAnimationFrame(render);
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
-      lastNow = now;
       if (document.hidden) return;
       bootFrameCount += 1;
 
-      // Spread one-time sprite generation, plate feathering, and GPU texture warmup across separate frames
       if (!sprites) {
         if (bootFrameCount >= 2) {
           sprites = createPoppySprites();
@@ -216,6 +226,21 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       const state = motionRef.current;
       if (state.introVeilOpaque) return;
 
+      if (Math.abs(state.scrollProgress - lastScrollSeen) > 0.0002) {
+        lastScrollSeen = state.scrollProgress;
+        activeUntilNow = now + 280;
+      }
+
+      const isActiveMotion = state.introMeadowHide > 0.01 || now < activeUntilNow;
+      const minIntervalMs = isActiveMotion ? 16.5 : isCoarse ? 44 : 34;
+      if (now - lastDrawNow < minIntervalMs) {
+        return;
+      }
+
+      const dt = Math.min(0.06, Math.max(0.001, (now - lastNow) * 0.001));
+      lastNow = now;
+      lastDrawNow = now;
+
       if (!state.reducedMotion) windTime += dt;
 
       const vortex = computeVortexUniforms(state.scrollProgress, state.pointerX, state.pointerY);
@@ -223,7 +248,8 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
       smoothExit += (targetExit - smoothExit) * (1 - Math.exp(-dt * 6.5));
 
       const shouldDrawMeadow = smoothExit < 0.992 && featheredPlate !== null;
-      if (!shouldDrawMeadow && state.introMeadowHide > 0.99) {
+      // Pause full-screen 2D canvas draws completely once scrolled past the hero meadow
+      if (!shouldDrawMeadow) {
         if (!wasBlank) {
           ctx.clearRect(0, 0, width, height);
           wasBlank = true;
@@ -326,20 +352,17 @@ export const PoppySeaCanvas = memo(function PoppySeaCanvas({ motionRef }: PoppyS
           ctx.restore();
         }
 
-        ctx.save();
-        const glowX = vortex.centerX * width;
-        ctx.translate(glowX, crestCenterY + 6);
-        ctx.scale(1.65, 0.42);
-        const wrapRadius = Math.max(240, height * 0.38);
-        const wrapHaze = ctx.createRadialGradient(0, 0, wrapRadius * 0.08, 0, 0, wrapRadius);
-        wrapHaze.addColorStop(0, 'rgba(234, 242, 255, 0.16)');
-        wrapHaze.addColorStop(0.42, 'rgba(239, 29, 54, 0.11)');
-        wrapHaze.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = wrapHaze;
-        ctx.beginPath();
-        ctx.arc(0, 0, wrapRadius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        if (wrapHazeGrad) {
+          ctx.save();
+          const glowX = vortex.centerX * width;
+          ctx.translate(glowX, crestCenterY + 6);
+          ctx.scale(1.65, 0.42);
+          ctx.fillStyle = wrapHazeGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, wrapRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
 
         for (let i = 0; i < bokeh.length; i++) {
           const b = bokeh[i];

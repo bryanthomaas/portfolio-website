@@ -156,10 +156,13 @@ export const VortexHorizonCanvas = memo(function VortexHorizonCanvas({
         lastCssW = cssW;
         lastCssH = cssH;
 
-        const maxDpr = isMobileGpu ? 0.85 : 1.25;
-        const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-        const width = Math.max(1, Math.floor(cssW * dpr));
-        const height = Math.max(1, Math.floor(cssH * dpr));
+        // Cap internal resolution so soft cosmic plasma never saturates 4K/Retina or mobile GPUs
+        const maxEdge = isMobileGpu ? 460 : 960;
+        const rawScale = Math.min(window.devicePixelRatio || 1, isMobileGpu ? 0.65 : 0.85);
+        const longestCss = Math.max(1, cssW, cssH);
+        const scale = Math.min(rawScale, maxEdge / longestCss);
+        const width = Math.max(1, Math.floor(cssW * scale));
+        const height = Math.max(1, Math.floor(cssH * scale));
         if (canvas.width !== width || canvas.height !== height) {
           canvas.width = width;
           canvas.height = height;
@@ -233,6 +236,9 @@ export const VortexHorizonCanvas = memo(function VortexHorizonCanvas({
       let rafId = 0;
       let signaledReady = false;
       let lastNow = performance.now();
+      let lastDrawNow = 0;
+      let lastScrollSeen = motionRef.current.scrollProgress;
+      let activeUntilNow = 0;
 
       let rotPhase = 0.8;
       let windPhase = 0;
@@ -250,8 +256,6 @@ export const VortexHorizonCanvas = memo(function VortexHorizonCanvas({
 
       const render = (now: number) => {
         rafId = window.requestAnimationFrame(render);
-        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
-        lastNow = now;
         if (document.hidden || programFailed) return;
 
         if (!programReady) {
@@ -272,6 +276,27 @@ export const VortexHorizonCanvas = memo(function VortexHorizonCanvas({
         if (signaledReady && state.introVeilOpaque) {
           return;
         }
+
+        if (Math.abs(state.scrollProgress - lastScrollSeen) > 0.0002) {
+          lastScrollSeen = state.scrollProgress;
+          activeUntilNow = now + 280;
+        }
+
+        const isActiveMotion =
+          !signaledReady ||
+          state.introPulse > 0.002 ||
+          state.introFlare > 0.01 ||
+          now < activeUntilNow;
+
+        // Pace WebGL cleanly: ~55fps during scroll/ignition, ~28fps desktop / ~22fps mobile at idle
+        const minIntervalMs = isActiveMotion ? 16.5 : isMobileGpu ? 44 : 34;
+        if (signaledReady && now - lastDrawNow < minIntervalMs) {
+          return;
+        }
+
+        const dt = Math.min(0.06, Math.max(0.001, (now - lastNow) * 0.001));
+        lastNow = now;
+        lastDrawNow = now;
 
         const target = computeVortexUniforms(state.scrollProgress, state.pointerX, state.pointerY);
 

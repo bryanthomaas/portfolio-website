@@ -1,4 +1,4 @@
-import { memo, startTransition, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ChapterProgressRail } from './components/ChapterProgressRail';
 import { ContactSection } from './components/ContactSection';
@@ -60,8 +60,6 @@ export function App() {
   }
   const [showIntro, setShowIntro] = useState<boolean>(initialIntroRef.current);
   const [heroUiVisible, setHeroUiVisible] = useState<boolean>(!initialIntroRef.current);
-  // Defer below-the-fold sections out of initial boot while the intro veil plays so the hero reveals on an idle thread
-  const [belowFoldStage, setBelowFoldStage] = useState<number>(initialIntroRef.current ? 0 : 4);
   const [activeSection, setActiveSection] = useState<SectionId>('hero');
   const [isResumeOpen, setIsResumeOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -101,10 +99,11 @@ export function App() {
       stageReadyRef.current.fontsLoaded = true;
       if (!initialIntroRef.current) {
         tryDismissSkeleton();
-        refreshRafId = window.requestAnimationFrame(() => {
-          if (active) ScrollTrigger.refresh();
-        });
       }
+      // Single consolidated ScrollTrigger refresh behind the intro veil once webfonts finish loading
+      refreshRafId = window.requestAnimationFrame(() => {
+        if (active) ScrollTrigger.refresh();
+      });
     });
 
     return () => {
@@ -113,53 +112,6 @@ export function App() {
       if (refreshRafId) window.cancelAnimationFrame(refreshRafId);
     };
   }, [tryDismissSkeleton]);
-
-  // Progressively mount below-the-fold sections in light slices once the intro reveal has settled
-  useEffect(() => {
-    if (showIntro || belowFoldStage >= 4) return;
-    let active = true;
-    const t1 = window.setTimeout(() => {
-      if (active) startTransition(() => setBelowFoldStage((s) => Math.max(s, 1)));
-    }, 80);
-    const t2 = window.setTimeout(() => {
-      if (active) startTransition(() => setBelowFoldStage((s) => Math.max(s, 2)));
-    }, 240);
-    const t3 = window.setTimeout(() => {
-      if (active) startTransition(() => setBelowFoldStage((s) => Math.max(s, 3)));
-    }, 400);
-    const t4 = window.setTimeout(() => {
-      if (active) startTransition(() => setBelowFoldStage(4));
-    }, 560);
-
-    return () => {
-      active = false;
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.clearTimeout(t3);
-      window.clearTimeout(t4);
-    };
-  }, [showIntro, belowFoldStage]);
-
-  // If the visitor begins scrolling right after hero reveal, kick off below-the-fold mount immediately
-  useEffect(() => {
-    if (!heroUiVisible || belowFoldStage >= 4) return;
-    const mountAllEarly = () => {
-      startTransition(() => setBelowFoldStage(4));
-    };
-    window.addEventListener('wheel', mountAllEarly, { passive: true, once: true });
-    window.addEventListener('touchstart', mountAllEarly, { passive: true, once: true });
-    return () => {
-      window.removeEventListener('wheel', mountAllEarly);
-      window.removeEventListener('touchstart', mountAllEarly);
-    };
-  }, [heroUiVisible, belowFoldStage]);
-
-  // Single consolidated ScrollTrigger refresh once all below-the-fold pinned sections are mounted
-  useEffect(() => {
-    if (!initialIntroRef.current || belowFoldStage < 4) return;
-    const rafId = window.requestAnimationFrame(() => ScrollTrigger.refresh());
-    return () => window.cancelAnimationFrame(rafId);
-  }, [belowFoldStage]);
 
   const showToast = useCallback((msg: string) => {
     setToastExiting(false);
@@ -191,20 +143,6 @@ export function App() {
 
   useRimLight(rootRef, motionRef);
 
-  const handleNavigate = useCallback(
-    (selectorOrTop: string | number) => {
-      if (typeof selectorOrTop === 'string' && selectorOrTop !== '#hero' && belowFoldStage < 4) {
-        setBelowFoldStage(4);
-        window.requestAnimationFrame(() => {
-          window.requestAnimationFrame(() => scrollToSection(selectorOrTop));
-        });
-        return;
-      }
-      scrollToSection(selectorOrTop);
-    },
-    [belowFoldStage, scrollToSection]
-  );
-
   const handleCopyEmail = useCallback(() => {
     navigator.clipboard?.writeText(PROFILE.email).then(
       () => showToast(`Copied ${PROFILE.email} to clipboard`),
@@ -225,14 +163,11 @@ export function App() {
 
   const handleToggleSearch = useCallback(() => setIsSearchOpen((prev) => !prev), []);
   const handleCloseSearch = useCallback(() => setIsSearchOpen(false), []);
-  const handleOpenResume = useCallback(() => {
-    setBelowFoldStage(4);
-    setIsResumeOpen(true);
-  }, []);
+  const handleOpenResume = useCallback(() => setIsResumeOpen(true), []);
   const handleCloseResume = useCallback(() => setIsResumeOpen(false), []);
   const handleRevealHero = useCallback(() => setHeroUiVisible(true), []);
   const handleIntroComplete = useCallback(() => setShowIntro(false), []);
-  const handleBackToTop = useCallback(() => handleNavigate('#hero'), [handleNavigate]);
+  const handleBackToTop = useCallback(() => scrollToSection('#hero'), [scrollToSection]);
   const handleMailtoTriggered = useCallback(
     () => showToast(`Opening email client for ${PROFILE.email}...`),
     [showToast]
@@ -243,7 +178,7 @@ export function App() {
     onOpenResume: handleOpenResume,
     onCopyEmail: handleCopyEmail,
     onCopyPhone: handleCopyPhone,
-    onNavigate: handleNavigate,
+    onNavigate: scrollToSection,
   });
 
   useEffect(() => {
@@ -309,7 +244,7 @@ export function App() {
         isSearchOpen={isSearchOpen}
         onToggleSearch={handleToggleSearch}
         onCloseSearch={handleCloseSearch}
-        onNavigate={handleNavigate}
+        onNavigate={scrollToSection}
         onOpenResume={handleOpenResume}
         onCopyEmail={handleCopyEmail}
         onCopyPhone={handleCopyPhone}
@@ -318,37 +253,27 @@ export function App() {
       <MemoProgressRail
         activeSection={activeSection}
         uiVisible={heroUiVisible}
-        onNavigate={handleNavigate}
+        onNavigate={scrollToSection}
       />
 
       <main>
-        <MemoHero
-          uiVisible={heroUiVisible}
-          showSandbox={belowFoldStage >= 1}
-          onNavigate={handleNavigate}
+        <MemoHero uiVisible={heroUiVisible} onNavigate={scrollToSection} />
+        <FeaturedProjectsOrbit />
+        <MemoStack />
+        <ExperienceSection />
+        <MemoEducation />
+        <MemoContact
+          onCopyEmail={handleCopyEmail}
+          onCopyPhone={handleCopyPhone}
+          onMailtoTriggered={handleMailtoTriggered}
+          copiedChannel={copiedChannel}
         />
-        {belowFoldStage >= 2 && <FeaturedProjectsOrbit />}
-        {belowFoldStage >= 3 && <MemoStack />}
-        {belowFoldStage >= 3 && <ExperienceSection />}
-        {belowFoldStage >= 4 && <MemoEducation />}
-        {belowFoldStage >= 4 && (
-          <MemoContact
-            onCopyEmail={handleCopyEmail}
-            onCopyPhone={handleCopyPhone}
-            onMailtoTriggered={handleMailtoTriggered}
-            copiedChannel={copiedChannel}
-          />
-        )}
-        {belowFoldStage >= 4 && <MemoFlowers />}
+        <MemoFlowers />
       </main>
 
-      {belowFoldStage >= 4 && (
-        <MemoFooter onOpenResume={handleOpenResume} onBackToTop={handleBackToTop} />
-      )}
+      <MemoFooter onOpenResume={handleOpenResume} onBackToTop={handleBackToTop} />
 
-      {belowFoldStage >= 4 && (
-        <Modals isResumeOpen={isResumeOpen} onCloseResume={handleCloseResume} />
-      )}
+      <Modals isResumeOpen={isResumeOpen} onCloseResume={handleCloseResume} />
 
       {toastMsg && (
         <div
