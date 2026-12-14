@@ -114,6 +114,7 @@ export function App() {
     introFlare: showIntro ? 1 : 0,
     introPulse: 0,
     introMeadowHide: showIntro ? 1 : 0,
+    introVeilOpaque: showIntro,
   });
 
   useRimLight(rootRef, motionRef);
@@ -249,8 +250,11 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`glass-chrome toast-banner fixed right-5 bottom-6 z-50 flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium ${toastExiting ? 'is-exiting' : ''}`}
-          style={{ color: 'var(--text-primary)' }}
+          className={`glass-chrome toast-banner fixed right-4 left-4 z-50 flex items-center justify-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium sm:right-5 sm:left-auto ${toastExiting ? 'is-exiting' : ''}`}
+          style={{
+            bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
+            color: 'var(--text-primary)',
+          }}
         >
           <span
             aria-hidden="true"

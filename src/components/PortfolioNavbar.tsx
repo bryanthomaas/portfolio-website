@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, Menu, X } from 'lucide-react';
 import { PROFILE } from '../content';
 import { BrandLogo } from './BrandLogo';
@@ -39,6 +39,25 @@ export function PortfolioNavbar({
   onCopyPhone,
 }: PortfolioNavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setMobileOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileOpen]);
 
   const handleLinkClick = (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
     event.preventDefault();
@@ -50,8 +69,12 @@ export function PortfolioNavbar({
 
   return (
     <header
-      className="pointer-events-none fixed inset-x-0 top-4 z-40 px-4 transition-opacity duration-500 sm:top-5 sm:px-6"
-      style={{ opacity: uiVisible ? 1 : 0 }}
+      ref={headerRef}
+      className="pointer-events-none fixed inset-x-0 z-40 px-4 transition-opacity duration-500 sm:px-6"
+      style={{
+        top: 'calc(0.85rem + env(safe-area-inset-top, 0px))',
+        opacity: uiVisible ? 1 : 0,
+      }}
     >
       <a
         href="#hero"
@@ -128,7 +151,7 @@ export function PortfolioNavbar({
                   key={item.id}
                   href={item.href}
                   onClick={(e) => handleLinkClick(e, item.href)}
-                  className="flex min-h-[42px] items-center justify-between rounded-xl px-3.5 text-[14px] font-medium no-underline"
+                  className="flex min-h-[44px] items-center justify-between rounded-xl px-3.5 text-[14.5px] font-medium no-underline transition-transform duration-100 active:scale-[0.98]"
                   style={{
                     color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                     backgroundColor: isActive ? 'var(--accent-subtle)' : 'transparent',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -32,6 +32,38 @@ export function FeaturedProjectsOrbit() {
     () => {
       const mm = gsap.matchMedia();
 
+      const updateSpotlight = () => {
+        if (!railRef.current) return;
+        const vw = window.innerWidth;
+        const cards = railRef.current.querySelectorAll<HTMLElement>('.project-orbit-card');
+        if (vw < 1024) {
+          for (let i = 0; i < cards.length; i++) {
+            cards[i].style.opacity = '1';
+            cards[i].style.transform = 'none';
+          }
+          return;
+        }
+
+        const viewportCenter = vw * 0.5;
+        const innerFocusRadius = vw * 0.19;
+        const outerFadeRadius = vw * 0.48;
+        const fadeSpan = Math.max(1, outerFadeRadius - innerFocusRadius);
+
+        // Batch reads before writes so ScrollTrigger ticks never thrash layout
+        const rects = Array.from(cards, (card) => card.getBoundingClientRect());
+        for (let i = 0; i < cards.length; i++) {
+          const rect = rects[i];
+          const cardCenter = rect.left + rect.width * 0.5;
+          const distFromCenter = Math.abs(cardCenter - viewportCenter);
+          const norm = Math.max(0, Math.min(1, (distFromCenter - innerFocusRadius) / fadeSpan));
+          const eased = 1 - norm * norm * (3 - 2 * norm);
+          const alpha = 0.08 + 0.92 * eased;
+          const scale = 0.91 + 0.09 * eased;
+          cards[i].style.opacity = alpha.toFixed(3);
+          cards[i].style.transform = `scale(${scale.toFixed(4)})`;
+        }
+      };
+
       mm.add(
         {
           isDesktop: '(min-width: 1024px)',
@@ -44,7 +76,14 @@ export function FeaturedProjectsOrbit() {
           };
 
           if (!isDesktop || !noReduced || !pinStageRef.current || !railRef.current) {
-            if (railRef.current) gsap.set(railRef.current, { clearProps: 'transform' });
+            if (railRef.current) {
+              gsap.set(railRef.current, { clearProps: 'transform' });
+              const cards = railRef.current.querySelectorAll<HTMLElement>('.project-orbit-card');
+              for (let i = 0; i < cards.length; i++) {
+                cards[i].style.opacity = '1';
+                cards[i].style.transform = 'none';
+              }
+            }
             return;
           }
 
@@ -55,6 +94,7 @@ export function FeaturedProjectsOrbit() {
 
           if (getHorizontalDistance() <= 40) {
             gsap.set(railRef.current, { x: 0 });
+            updateSpotlight();
             return;
           }
 
@@ -68,8 +108,12 @@ export function FeaturedProjectsOrbit() {
               end: () => `+=${Math.max(1600, getHorizontalDistance() * 1.4)}`,
               scrub: 0.75,
               invalidateOnRefresh: true,
+              onUpdate: updateSpotlight,
+              onRefresh: updateSpotlight,
             },
           });
+
+          window.requestAnimationFrame(updateSpotlight);
         }
       );
 
@@ -78,55 +122,11 @@ export function FeaturedProjectsOrbit() {
     { scope: sectionRef, dependencies: [selectedCategory], revertOnUpdate: true }
   );
 
-  // Center-weighted spotlight curve tuned for wider cards so neighbors dissolve smoothly toward center
-  useEffect(() => {
-    let rafId = 0;
-
-    const updateHorizontalFade = () => {
-      rafId = window.requestAnimationFrame(updateHorizontalFade);
-      if (document.hidden || !railRef.current) return;
-
-      const vw = window.innerWidth;
-      const cards = railRef.current.querySelectorAll<HTMLElement>('.project-orbit-card');
-
-      if (vw < 1024) {
-        for (let i = 0; i < cards.length; i++) {
-          cards[i].style.opacity = '1';
-          cards[i].style.transform = 'none';
-        }
-        return;
-      }
-
-      const viewportCenter = vw * 0.5;
-      const innerFocusRadius = vw * 0.19;
-      const outerFadeRadius = vw * 0.48;
-      const fadeSpan = Math.max(1, outerFadeRadius - innerFocusRadius);
-
-      for (let i = 0; i < cards.length; i++) {
-        const card = cards[i];
-        const rect = card.getBoundingClientRect();
-        const cardCenter = rect.left + rect.width * 0.5;
-        const distFromCenter = Math.abs(cardCenter - viewportCenter);
-
-        const norm = Math.max(0, Math.min(1, (distFromCenter - innerFocusRadius) / fadeSpan));
-        const eased = 1 - norm * norm * (3 - 2 * norm);
-
-        const alpha = 0.08 + 0.92 * eased;
-        const scale = 0.91 + 0.09 * eased;
-        card.style.opacity = alpha.toFixed(3);
-        card.style.transform = `scale(${scale.toFixed(4)})`;
-      }
-    };
-
-    rafId = window.requestAnimationFrame(updateHorizontalFade);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [visibleProjects.length]);
-
   return (
     <section id="projects" ref={sectionRef} className="relative z-10 w-full">
       <div
         ref={pinStageRef}
-        className="flex min-h-dvh w-full flex-col justify-center py-24 lg:justify-start lg:pt-[84px] lg:pb-4"
+        className="flex min-h-[100svh] w-full flex-col justify-center py-16 lg:min-h-dvh lg:justify-start lg:pt-[84px] lg:pb-4"
       >
         <div className="mx-auto mb-3.5 flex w-full max-w-[1220px] flex-col justify-between gap-3 px-5 sm:px-10 lg:flex-row lg:items-end">
           <div className="max-w-[640px]">

@@ -38,15 +38,16 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
   const contentRef = useRef<HTMLDivElement>(null);
   const orbWrapRef = useRef<HTMLDivElement>(null);
   const numberRef = useRef<HTMLDivElement>(null);
+  const percentTextRef = useRef<HTMLSpanElement>(null);
   const completedRef = useRef(false);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
 
-  const [percent, setPercent] = useState(0);
   const [veilDismissed, setVeilDismissed] = useState(false);
 
   const finishIntro = () => {
     if (completedRef.current) return;
     completedRef.current = true;
+    motionRef.current.introVeilOpaque = false;
     try {
       window.sessionStorage.setItem(SESSION_KEY, '1');
     } catch {
@@ -58,11 +59,13 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    motionRef.current.introVeilOpaque = true;
 
     const startSequence = () => {
       if (tlRef.current || completedRef.current) return;
 
       const counter = { value: 0 };
+      let lastShown = 0;
       const tl = gsap.timeline({
         onComplete: () => {
           document.body.style.overflow = prevOverflow;
@@ -80,6 +83,7 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
         );
       }
 
+      // Direct DOM text mutation keeps the 0 -> 100 count at zero React re-renders
       tl.to(
         counter,
         {
@@ -87,7 +91,16 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
           duration: 1.45,
           ease: 'power2.inOut',
           onUpdate: () => {
-            setPercent(Math.round(counter.value));
+            const rounded = Math.round(counter.value);
+            if (rounded !== lastShown) {
+              lastShown = rounded;
+              if (percentTextRef.current) {
+                percentTextRef.current.textContent = String(rounded);
+              }
+              if (overlayRef.current) {
+                overlayRef.current.setAttribute('aria-label', `Loading portfolio ${rounded}%`);
+              }
+            }
           },
         },
         0.06
@@ -106,6 +119,15 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
       }
 
       tl.addLabel('implode', '+=0.05');
+
+      // Wake WebGL right as implosion begins so frame 1 of ignition is ready before veil fades
+      tl.call(
+        () => {
+          motionRef.current.introVeilOpaque = false;
+        },
+        undefined,
+        'implode'
+      );
 
       if (numberRef.current) {
         tl.to(
@@ -197,6 +219,7 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
       document.removeEventListener('visibilitychange', onVisibility);
       tlRef.current?.kill();
       tlRef.current = null;
+      motionRef.current.introVeilOpaque = false;
       document.body.style.overflow = prevOverflow;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -208,6 +231,7 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
     tlRef.current = null;
     setVeilDismissed(true);
     document.body.style.overflow = '';
+    motionRef.current.introVeilOpaque = false;
     motionRef.current.introPulse = 0;
     onRevealHero();
     gsap.to(motionRef.current, {
@@ -225,7 +249,7 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
     <div
       ref={overlayRef}
       role="status"
-      aria-label={`Loading portfolio ${percent}%`}
+      aria-label="Loading portfolio 0%"
       onClick={handleSkip}
       className="fixed inset-0 z-[9998] flex cursor-pointer flex-col items-center justify-center select-none"
       style={{ backgroundColor: 'var(--bg-void)' }}
@@ -252,7 +276,7 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
           className="text-[48px] leading-none font-semibold tracking-[-0.04em] tabular-nums will-change-[transform,opacity]"
           style={{ color: 'var(--crimson-400)' }}
         >
-          {percent}
+          <span ref={percentTextRef}>0</span>
           <span className="ml-0.5 text-[22px] font-medium" style={{ color: 'var(--crimson-300)' }}>
             %
           </span>
@@ -260,10 +284,13 @@ export function IntroLoader({ motionRef, onRevealHero, onComplete }: IntroLoader
       </div>
 
       <span
-        className="fixed bottom-8 text-[12.5px] font-medium"
-        style={{ color: 'rgba(255, 102, 124, 0.55)' }}
+        className="fixed text-[12.5px] font-medium"
+        style={{
+          bottom: 'calc(2rem + env(safe-area-inset-bottom, 0px))',
+          color: 'rgba(255, 102, 124, 0.55)',
+        }}
       >
-        Click anywhere to skip
+        Tap or click anywhere to skip
       </span>
     </div>
   );

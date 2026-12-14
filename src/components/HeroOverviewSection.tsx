@@ -124,13 +124,13 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
     <section id="hero" ref={sectionRef} className="relative z-10 w-full">
       <div
         ref={heroCopyRef}
-        className="relative mx-auto flex min-h-dvh w-full max-w-[1040px] flex-col items-center justify-center px-5 pt-28 pb-[22vh] text-center"
+        className="relative mx-auto flex min-h-[100svh] w-full max-w-[1040px] flex-col items-center justify-center px-5 pt-24 pb-[19svh] text-center sm:pt-28 sm:pb-[22svh]"
       >
         <div className="flex flex-col items-center">
           <div className="hero-fade-item hero-kicker flex flex-col items-center gap-2.5">
             <span className="hero-kicker-rule" aria-hidden="true" />
             <span
-              className="text-[13.5px] font-medium tracking-[0.01em]"
+              className="text-[13px] font-medium tracking-[0.01em] sm:text-[13.5px]"
               style={{
                 color: 'var(--ice-100)',
                 textShadow: 'var(--text-halo-meta)',
@@ -141,7 +141,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
           </div>
 
           <h1
-            className="hero-reveal-line font-editorial mt-5 text-[66px] leading-[0.95] tracking-[-0.03em] sm:text-[96px] md:text-[116px] lg:text-[132px]"
+            className="hero-reveal-line font-editorial mt-4 text-[54px] leading-[0.96] tracking-[-0.03em] sm:mt-5 sm:text-[96px] md:text-[116px] lg:text-[132px]"
             style={{
               color: 'var(--text-primary)',
               textShadow: 'var(--text-halo-strong)',
@@ -151,7 +151,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
           </h1>
 
           <h2
-            className="hero-fade-item mt-5 max-w-[840px] text-[22px] leading-[1.28] font-semibold tracking-[-0.02em] sm:text-[28px] lg:text-[32px]"
+            className="hero-fade-item mt-4 max-w-[840px] text-[19px] leading-[1.3] font-semibold tracking-[-0.02em] sm:mt-5 sm:text-[28px] lg:text-[32px]"
             style={{
               color: 'var(--text-primary)',
               textShadow: 'var(--text-halo-strong)',
@@ -161,7 +161,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
           </h2>
 
           <p
-            className="hero-fade-item mt-5 max-w-[660px] text-[16px] leading-[1.7] sm:text-[17px]"
+            className="hero-fade-item mt-4 max-w-[660px] text-[15px] leading-[1.66] sm:mt-5 sm:text-[17px] sm:leading-[1.7]"
             style={{
               color: 'var(--text-body)',
               textShadow: 'var(--text-halo-strong)',
@@ -170,7 +170,7 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
             {renderHighlightedCopy(PROFILE.bio)}
           </p>
 
-          <div className="hero-fade-item mt-9 flex flex-wrap items-center justify-center gap-3">
+          <div className="hero-fade-item mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:mt-9 sm:gap-3">
             <a
               href="#projects"
               onClick={(e) => {
@@ -231,9 +231,9 @@ export function HeroOverviewSection({ uiVisible, onNavigate }: HeroOverviewSecti
       </div>
 
       {/* Enlarged 3D Pathfinding Sandbox with gentle GSAP pin dwell */}
-      <div id="sandbox" className="mx-auto w-full max-w-[1260px] px-4 py-10 sm:px-8 lg:py-16">
+      <div id="sandbox" className="mx-auto w-full max-w-[1260px] px-3.5 py-8 sm:px-8 sm:py-10 lg:py-16">
         <div ref={sandboxPinRef} className="w-full">
-          <div className="glass-panel p-6 sm:p-8">
+          <div className="glass-panel p-4 sm:p-8">
             <AlgoSandbox3D />
 
             <div

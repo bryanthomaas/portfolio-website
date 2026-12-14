@@ -58,6 +58,7 @@ export function MessageFormCard({ onMailtoTriggered }: MessageFormCardProps) {
             id="senderName"
             type="text"
             autoComplete="name"
+            enterKeyHint="next"
             value={senderName}
             onChange={(e) => {
               setSenderName(e.target.value);
@@ -80,7 +81,11 @@ export function MessageFormCard({ onMailtoTriggered }: MessageFormCardProps) {
           <input
             id="senderEmail"
             type="email"
+            inputMode="email"
             autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            enterKeyHint="next"
             value={senderEmail}
             onChange={(e) => {
               setSenderEmail(e.target.value);
@@ -192,6 +197,7 @@ export function MessageFormCard({ onMailtoTriggered }: MessageFormCardProps) {
           <textarea
             id="senderMessage"
             rows={4}
+            enterKeyHint="send"
             value={senderMessage}
             onChange={(e) => {
               setSenderMessage(e.target.value);

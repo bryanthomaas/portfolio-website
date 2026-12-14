@@ -201,7 +201,18 @@
   position: relative;
   max-height: 88dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 28px;
+}
+
+@media (max-width: 640px) {
+  .modal-container {
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .res-contact {
+    text-align: left;
+  }
 }
 
 .modal-close {

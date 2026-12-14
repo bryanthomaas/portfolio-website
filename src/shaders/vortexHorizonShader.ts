@@ -57,7 +57,11 @@ float noise3(vec3 x) {
 float fbmLow(vec3 p) {
   float value = 0.0;
   float amp = 0.54;
+#ifdef MOBILE_QUALITY
+  for (int i = 0; i < 2; i++) {
+#else
   for (int i = 0; i < 3; i++) {
+#endif
     value += amp * noise3(p);
     p = p * 2.04 + vec3(13.7, 7.1, 19.3);
     amp *= 0.5;
@@ -68,7 +72,11 @@ float fbmLow(vec3 p) {
 float fbmMain(vec3 p) {
   float value = 0.0;
   float amp = 0.52;
+#ifdef MOBILE_QUALITY
+  for (int i = 0; i < 3; i++) {
+#else
   for (int i = 0; i < 5; i++) {
+#endif
     value += amp * noise3(p);
     p = p * 2.03 + vec3(13.7, 7.1, 19.3);
     amp *= 0.5;
@@ -145,7 +153,11 @@ void main() {
   vec3 crimsonEmber = vec3(1.18, 0.30, 0.40);
 
   vec2 lensedUv = v_uv + normalize(centered + 1e-4) * (0.020 / (sphereR + 0.12));
+#ifdef MOBILE_QUALITY
+  float stars = starLayer(lensedUv, 48.0, 1.1);
+#else
   float stars = starLayer(lensedUv, 44.0, 1.1) + starLayer(lensedUv, 92.0, 4.7) * 0.72;
+#endif
 
   float coreMask = smoothstep(eyeRadius * 0.58, eyeRadius * 1.62, diskR);
   float outerFalloff = smoothstep(1.04, 0.24, diskR);

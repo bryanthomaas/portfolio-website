@@ -169,6 +169,7 @@
   grid-template-columns: repeat(13, minmax(0, 1fr));
   gap: 7px;
   transform-style: preserve-3d;
+  touch-action: none;
 }
 
 .iso-tile {
@@ -465,4 +466,59 @@
   border-color: var(--ice-pure);
   color: var(--obsidian-950);
   font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .iso-stage-frame {
+    min-height: 248px;
+    max-height: 310px;
+    padding: 40px 8px 14px;
+    perspective: 780px;
+  }
+
+  .iso-try-prompt {
+    top: 8px;
+    max-width: calc(100% - 16px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 0.74rem;
+    padding: 4px 10px;
+  }
+
+  .iso-perspective-wrap {
+    margin: 0 auto;
+    transform: rotateX(18deg) rotateZ(-2deg);
+  }
+
+  .iso-grid {
+    gap: 3px;
+  }
+
+  .iso-tile {
+    border-radius: 4px;
+    font-size: 0.62rem;
+    box-shadow: 0 2px 0 var(--obsidian-950);
+  }
+
+  .iso-tile.terrain-wall,
+  .iso-tile.tile-start,
+  .iso-tile.tile-target {
+    transform: translateZ(10px);
+  }
+
+  .iso-tile.terrain-mountain,
+  .iso-tile.tile-path {
+    transform: translateZ(7px);
+  }
+
+  .legend-brush-chip {
+    min-height: 38px;
+    padding: 5px 10px 5px 7px;
+  }
+
+  .iso-grid-btn,
+  .iso-brush-btn {
+    min-height: 40px;
+    font-size: 0.8rem;
+  }
 }

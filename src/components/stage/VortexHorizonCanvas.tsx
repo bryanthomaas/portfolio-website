@@ -39,8 +39,14 @@ export function VortexHorizonCanvas({ motionRef, onFirstFrame }: VortexHorizonCa
 
     if (!gl) return;
 
+    const isMobileGpu =
+      window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+    const fragSource = isMobileGpu
+      ? `#define MOBILE_QUALITY\n${VORTEX_HORIZON_FRAG}`
+      : VORTEX_HORIZON_FRAG;
+
     const vert = compileShader(gl, gl.VERTEX_SHADER, VORTEX_HORIZON_VERT);
-    const frag = compileShader(gl, gl.FRAGMENT_SHADER, VORTEX_HORIZON_FRAG);
+    const frag = compileShader(gl, gl.FRAGMENT_SHADER, fragSource);
     if (!vert || !frag) return;
 
     const program = gl.createProgram();
@@ -81,10 +87,28 @@ export function VortexHorizonCanvas({ motionRef, onFirstFrame }: VortexHorizonCa
     const uIntroFlare = gl.getUniformLocation(program, 'u_introFlare');
     const uIntroPulse = gl.getUniformLocation(program, 'u_introPulse');
 
+    let lastCssW = 0;
+    let lastCssH = 0;
+
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const width = Math.max(1, Math.floor(window.innerWidth * dpr));
-      const height = Math.max(1, Math.floor(window.innerHeight * dpr));
+      const cssW = window.innerWidth;
+      const cssH = window.innerHeight;
+      // Ignore small height-only resizes caused by mobile browser address bar collapsing
+      if (
+        isMobileGpu &&
+        lastCssW > 0 &&
+        Math.abs(cssW - lastCssW) <= 2 &&
+        Math.abs(cssH - lastCssH) < 140
+      ) {
+        return;
+      }
+      lastCssW = cssW;
+      lastCssH = cssH;
+
+      const maxDpr = isMobileGpu ? 0.85 : 1.25;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const width = Math.max(1, Math.floor(cssW * dpr));
+      const height = Math.max(1, Math.floor(cssH * dpr));
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
@@ -120,6 +144,12 @@ export function VortexHorizonCanvas({ motionRef, onFirstFrame }: VortexHorizonCa
       if (document.hidden) return;
 
       const state = motionRef.current;
+
+      // After warming up the shader on frame 1, skip GPU draws while the opaque intro veil covers the screen
+      if (signaledReady && state.introVeilOpaque) {
+        return;
+      }
+
       const target = computeVortexUniforms(state.scrollProgress, state.pointerX, state.pointerY);
 
       const damp = 1 - Math.exp(-dt * 7.2);

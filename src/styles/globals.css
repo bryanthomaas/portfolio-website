@@ -18,9 +18,32 @@ body {
   color: var(--text-primary);
   font-family: var(--font-sans);
   overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+button,
+[role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 html.lenis,
@@ -148,18 +171,19 @@ section[id] {
   pointer-events: none;
 }
 
-.glass-chrome {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.1) 0%,
-    var(--surface-glass-4) 100%
-  );
-  border: 1px solid var(--border-glass-default);
-  box-shadow:
-    0 14px 42px rgba(2, 5, 11, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(20px) saturate(145%);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
+@media (pointer: coarse), (max-width: 768px) {
+  .glass-well,
+  .glass-card,
+  .glass-panel,
+  .glass-chrome,
+  .hud-corner-chip {
+    backdrop-filter: blur(10px) saturate(125%);
+    -webkit-backdrop-filter: blur(10px) saturate(125%);
+  }
+
+  .glass-panel::before {
+    display: none;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -367,7 +391,7 @@ section[id] {
 
 .scroll-cue-btn {
   position: absolute;
-  bottom: 24px;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;

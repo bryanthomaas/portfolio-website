@@ -6,4 +6,5 @@ export interface StoryMotionRef {
   introFlare: number;
   introPulse: number;
   introMeadowHide: number;
+  introVeilOpaque: boolean;
 }

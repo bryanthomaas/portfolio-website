@@ -10,7 +10,9 @@ export function useLenisGsap() {
 
   useEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced) {
+    const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
+    // Let touch devices use native hardware-composited momentum scrolling
+    if (prefersReduced || isCoarsePointer) {
       return;
     }
 

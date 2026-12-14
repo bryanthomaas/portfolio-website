@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Search } from 'lucide-react';
 import { PROFILE, PROJECTS, SKILLS } from '../../content';
 
@@ -39,6 +40,7 @@ export function QuickSearchPopover({
 }: QuickSearchPopoverProps) {
   const [query, setQuery] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -47,7 +49,10 @@ export function QuickSearchPopover({
     const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 20);
 
     const onPointerDown = (e: PointerEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const inTrigger = wrapRef.current?.contains(target) ?? false;
+      const inDialog = dialogRef.current?.contains(target) ?? false;
+      if (!inTrigger && !inDialog) {
         onClose();
       }
     };
@@ -121,70 +126,76 @@ export function QuickSearchPopover({
         </kbd>
       </button>
 
-      {isOpen && (
-        <div
-          role="dialog"
-          aria-modal="false"
-          aria-label="Quick navigation and actions"
-          className="absolute top-[calc(100%+12px)] right-0 z-50 w-[min(92vw,370px)] overflow-hidden rounded-[22px] border"
-          style={{
-            backgroundColor: 'var(--surface-glass-dialog)',
-            borderColor: 'var(--border-glass-default)',
-            boxShadow: '0 24px 64px rgba(2, 5, 12, 0.76), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
-            backdropFilter: 'blur(22px) saturate(160%)',
-          }}
-        >
+      {isOpen &&
+        createPortal(
           <div
-            className="flex items-center gap-2.5 px-3.5 py-2.5"
-            style={{ borderBottom: '1px solid var(--border-glass-subtle)' }}
-          >
-            <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--crimson-300)' }} />
-            <input
-              ref={inputRef}
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Jump to section or run an action..."
-              aria-label="Search commands"
-              autoComplete="off"
-              className="min-w-0 flex-1 bg-transparent px-1.5 py-0.5 text-[13px] outline-none"
-              style={{ color: 'var(--text-primary)' }}
-            />
-            <button type="button" onClick={onClose} className="cmd-esc-btn">
-              ESC
-            </button>
-          </div>
-
-          <div
-            className="max-h-[320px] overflow-y-auto p-2"
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="false"
+            aria-label="Quick navigation and actions"
+            className="fixed inset-x-4 z-50 overflow-hidden rounded-[22px] border sm:left-auto sm:right-6 sm:w-[370px]"
             style={{
-              scrollbarWidth: 'thin',
-              scrollbarColor: 'rgba(234, 242, 252, 0.24) transparent',
+              top: 'calc(4.6rem + env(safe-area-inset-top, 0px))',
+              backgroundColor: 'var(--surface-glass-dialog)',
+              borderColor: 'var(--border-glass-default)',
+              boxShadow: '0 24px 64px rgba(2, 5, 12, 0.76), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
+              backdropFilter: 'blur(18px) saturate(150%)',
+              WebkitBackdropFilter: 'blur(18px) saturate(150%)',
             }}
           >
-            {(['Navigation', 'Actions'] as const).map((groupName) => {
-              const groupItems = filteredItems.filter((i) => i.group === groupName);
-              if (groupItems.length === 0) return null;
-              return (
-                <React.Fragment key={groupName}>
-                  <div className="cmd-group-label">{groupName}</div>
-                  {groupItems.map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      className="cmd-item"
-                      onClick={() => handleSelect(item)}
-                    >
-                      <span className="truncate text-[12.75px]">{item.label}</span>
-                      <kbd>{item.keyHint}</kbd>
-                    </button>
-                  ))}
-                </React.Fragment>
-              );
-            })}
-          </div>
-        </div>
-      )}
+            <div
+              className="flex items-center gap-2.5 px-3.5 py-2.5"
+              style={{ borderBottom: '1px solid var(--border-glass-subtle)' }}
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--crimson-300)' }} />
+              <input
+                ref={inputRef}
+                type="text"
+                enterKeyHint="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Jump to section or run an action..."
+                aria-label="Search commands"
+                autoComplete="off"
+                className="min-w-0 flex-1 bg-transparent px-1.5 py-0.5 text-[13px] outline-none"
+                style={{ color: 'var(--text-primary)' }}
+              />
+              <button type="button" onClick={onClose} className="cmd-esc-btn">
+                ESC
+              </button>
+            </div>
+
+            <div
+              className="max-h-[min(320px,56dvh)] overflow-y-auto overscroll-contain p-2"
+              style={{
+                scrollbarWidth: 'thin',
+                scrollbarColor: 'rgba(234, 242, 252, 0.24) transparent',
+              }}
+            >
+              {(['Navigation', 'Actions'] as const).map((groupName) => {
+                const groupItems = filteredItems.filter((i) => i.group === groupName);
+                if (groupItems.length === 0) return null;
+                return (
+                  <React.Fragment key={groupName}>
+                    <div className="cmd-group-label">{groupName}</div>
+                    {groupItems.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="cmd-item"
+                        onClick={() => handleSelect(item)}
+                      >
+                        <span className="truncate text-[12.75px]">{item.label}</span>
+                        <kbd>{item.keyHint}</kbd>
+                      </button>
+                    ))}
+                  </React.Fragment>
+                );
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

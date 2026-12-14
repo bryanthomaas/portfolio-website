@@ -45,13 +45,15 @@ function buildFeatheredHillPlate(
   octx.fillStyle = topShadow;
   octx.fillRect(0, 0, width, plateH * 0.56);
 
-  // Soft vertical alpha feather along the undulating hill crest (no sharp clip seam)
+  // Feather mask is rasterized at 1/4 resolution for 16x faster blur with identical softness
+  const maskScale = 0.25;
   const maskCanvas = document.createElement('canvas');
-  maskCanvas.width = off.width;
-  maskCanvas.height = off.height;
+  maskCanvas.width = Math.max(1, Math.ceil(off.width * maskScale));
+  maskCanvas.height = Math.max(1, Math.ceil(off.height * maskScale));
   const mctx = maskCanvas.getContext('2d');
   if (mctx) {
-    mctx.filter = 'blur(18px)';
+    mctx.scale(maskScale, maskScale);
+    mctx.filter = 'blur(4.5px)';
     mctx.fillStyle = '#fff';
     mctx.beginPath();
     mctx.moveTo(-30, plateH + 30);
@@ -66,7 +68,7 @@ function buildFeatheredHillPlate(
     mctx.fill();
 
     octx.globalCompositeOperation = 'destination-in';
-    octx.drawImage(maskCanvas, 0, 0);
+    octx.drawImage(maskCanvas, 0, 0, off.width, off.height);
     octx.globalCompositeOperation = 'source-over';
   }
 
@@ -88,22 +90,31 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
 
     const sprites = createPoppySprites();
 
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
     let width = window.innerWidth;
     let height = window.innerHeight;
     let { wisps, silhouettes, bokeh } = createMeadowGeometry(width < 768);
     const embers = createMeadowEmbers(width, height);
-    let featheredPlate = buildFeatheredHillPlate(hillsideImg, width, height);
+    let featheredPlate: HTMLCanvasElement | null = null;
 
     const rebuildPlate = () => {
       featheredPlate = buildFeatheredHillPlate(hillsideImg, width, height);
     };
 
-    hillsideImg.onload = rebuildPlate;
+    hillsideImg.onload = () => {
+      window.requestAnimationFrame(rebuildPlate);
+    };
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = window.innerWidth;
-      height = window.innerHeight;
+    const resize = (force = false) => {
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      // Ignore small height-only resizes caused by mobile browser chrome toggling
+      if (!force && isCoarse && Math.abs(nextW - width) <= 2 && Math.abs(nextH - height) < 140) {
+        return;
+      }
+      const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1 : 1.25);
+      width = nextW;
+      height = nextH;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -114,13 +125,15 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
       rebuildPlate();
     };
 
-    resize();
-    window.addEventListener('resize', resize, { passive: true });
+    resize(true);
+    const onResize = () => resize(false);
+    window.addEventListener('resize', onResize, { passive: true });
 
     let rafId = 0;
     let lastNow = performance.now();
     let windTime = 0;
     let smoothExit = Math.max(0, motionRef.current.introMeadowHide);
+    let wasBlank = true;
 
     const render = (now: number) => {
       rafId = window.requestAnimationFrame(render);
@@ -129,15 +142,27 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
       if (document.hidden) return;
 
       const state = motionRef.current;
+      if (state.introVeilOpaque) return;
+
       if (!state.reducedMotion) windTime += dt;
 
       const vortex = computeVortexUniforms(state.scrollProgress, state.pointerX, state.pointerY);
       const targetExit = Math.max(vortex.poppyExitOffset, state.introMeadowHide);
       smoothExit += (targetExit - smoothExit) * (1 - Math.exp(-dt * 6.5));
 
+      const shouldDrawMeadow = smoothExit < 0.992 && featheredPlate !== null;
+      if (!shouldDrawMeadow && state.introMeadowHide > 0.99) {
+        if (!wasBlank) {
+          ctx.clearRect(0, 0, width, height);
+          wasBlank = true;
+        }
+        return;
+      }
+
+      wasBlank = false;
       ctx.clearRect(0, 0, width, height);
 
-      if (smoothExit < 0.992) {
+      if (shouldDrawMeadow && featheredPlate) {
         const slideDownPx = smoothExit * height * 0.52;
         const plateTop = height - featheredPlate.height + slideDownPx;
         const crestCenterY = ridgeYAt(0.5, width, height) + slideDownPx;
@@ -298,7 +323,7 @@ export function PoppySeaCanvas({ motionRef }: PoppySeaCanvasProps) {
     rafId = window.requestAnimationFrame(render);
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      window.removeEventListener('resize', onResize);
     };
   }, [motionRef]);
 

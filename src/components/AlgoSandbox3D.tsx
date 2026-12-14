@@ -47,8 +47,11 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
   const [hasInteracted, setHasInteracted] = useState(false);
   const [metrics, setMetrics] = useState({ scanned: 0, cost: 0, optimalCost: 0, found: true });
 
+  const rootRef = useRef<HTMLDivElement>(null);
   const isDrawingRef = useRef(false);
   const eraseModeRef = useRef(false);
+  const lastPaintedRef = useRef<string | null>(null);
+  const hasSolvedInitialRef = useRef(false);
   const timeoutsRef = useRef<number[]>([]);
 
   const clearTimers = useCallback(() => {
@@ -59,9 +62,14 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
   useEffect(() => {
     const onUp = () => {
       isDrawingRef.current = false;
+      lastPaintedRef.current = null;
     };
-    window.addEventListener('mouseup', onUp);
-    return () => window.removeEventListener('mouseup', onUp);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
   }, []);
 
   const executeSimulation = useCallback(
@@ -115,9 +123,31 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
     [clearTimers]
   );
 
+  // Defer initial animated solve until scrolled near the sandbox so cold startup stays free of 65+ tile re-renders
   useEffect(() => {
-    executeSimulation(terrain, algo, true);
-    return clearTimers;
+    const node = rootRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      executeSimulation(terrain, algo, false);
+      return clearTimers;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting) && !hasSolvedInitialRef.current) {
+          hasSolvedInitialRef.current = true;
+          const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          executeSimulation(terrain, algo, !reduced);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '120px 0px' }
+    );
+
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      clearTimers();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -175,6 +205,21 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
     [terrain, executeSimulation]
   );
 
+  const handleGridPointerMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!isDrawingRef.current) return;
+      const hit = document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null;
+      const tile = hit?.closest<HTMLElement>('[data-cell]');
+      if (!tile) return;
+      const cell = tile.dataset.cell;
+      if (!cell || cell === lastPaintedRef.current) return;
+      lastPaintedRef.current = cell;
+      const [rStr, cStr] = cell.split(',');
+      applyBrushAt(Number(rStr), Number(cStr), false);
+    },
+    [applyBrushAt]
+  );
+
   const activeBrushMeta = BRUSHES.find((b) => b.id === brush) ?? BRUSHES[0];
   const isOptimal = useMemo(
     () => metrics.found && metrics.cost === metrics.optimalCost,
@@ -182,13 +227,13 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
   );
 
   return (
-    <div className={`iso-workbench ${className}`}>
+    <div ref={rootRef} className={`iso-workbench ${className}`}>
       <div className="iso-header-bar">
         <div className="iso-title-row">
           <div className="iso-title-group">
             <h3 className="iso-title">3D Pathfinding Sandbox</h3>
             <p className="iso-instructions">
-              <strong>Try it yourself:</strong> click or drag across the grid to draw obstacles, then switch between{' '}
+              <strong>Try it yourself:</strong> tap or drag across the grid to draw obstacles, then switch between{' '}
               <strong>A*</strong> and <strong>BFS</strong> to watch how the route reacts.
             </p>
           </div>
@@ -220,12 +265,12 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
         <div className="iso-stage-frame">
           {!hasInteracted && (
             <div className="iso-try-prompt" aria-hidden="true">
-              Click or drag tiles to paint {activeBrushMeta.label.toLowerCase()}
+              Tap or drag tiles to paint {activeBrushMeta.label.toLowerCase()}
             </div>
           )}
 
           <div className="iso-perspective-wrap">
-            <div className="iso-grid">
+            <div className="iso-grid" onPointerMove={handleGridPointerMove}>
               {Array.from({ length: SANDBOX_ROWS }).map((_, r) =>
                 Array.from({ length: SANDBOX_COLS }).map((__, c) => {
                   const k = cellKey(r, c);
@@ -249,13 +294,13 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
                     <button
                       key={k}
                       type="button"
+                      data-cell={`${r},${c}`}
                       className={classes}
-                      onMouseDown={() => {
+                      onPointerDown={(e) => {
+                        e.preventDefault();
                         isDrawingRef.current = true;
+                        lastPaintedRef.current = `${r},${c}`;
                         applyBrushAt(r, c, true);
-                      }}
-                      onMouseEnter={() => {
-                        if (isDrawingRef.current) applyBrushAt(r, c, false);
                       }}
                       aria-label={`Row ${r + 1} Col ${c + 1} (${tType})`}
                     >
@@ -292,7 +337,7 @@ export const AlgoSandbox3D: React.FC<AlgoSandbox3DProps> = React.memo(({ classNa
           </div>
 
           <div className="sim-legend-brushes">
-            <span className="sim-brush-prompt">Click to paint:</span>
+            <span className="sim-brush-prompt">Paint:</span>
             {BRUSHES.map((b) => (
               <button
                 key={b.id}
