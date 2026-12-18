@@ -116,7 +116,7 @@ export function PortfolioNavbar({
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
-            className="btn btn-surface btn-sm lg:hidden"
+            className="btn btn-hud-inline btn-sm px-2.5 lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>

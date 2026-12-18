@@ -110,17 +110,14 @@ export function QuickSearchPopover({
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className="btn btn-surface btn-sm"
+        className="btn btn-hud-inline btn-sm"
         aria-label="Search commands (Command K)"
       >
         <Search className="h-3.5 w-3.5" aria-hidden="true" />
         <span className="hidden sm:inline">Search</span>
         <kbd
-          className="font-telemetry hidden rounded px-1.5 py-0.5 text-[10.5px] sm:inline-block"
-          style={{
-            backgroundColor: 'rgba(230, 238, 248, 0.12)',
-            color: 'var(--ice-100)',
-          }}
+          className="font-telemetry hidden text-[11px] font-medium sm:inline-block"
+          style={{ color: 'var(--text-eyebrow)' }}
         >
           ⌘K
         </kbd>
