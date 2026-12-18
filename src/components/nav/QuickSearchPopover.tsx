@@ -110,7 +110,7 @@ export function QuickSearchPopover({
         onClick={onToggle}
         aria-expanded={isOpen}
         aria-haspopup="dialog"
-        className="btn btn-hud-inline btn-sm"
+        className="btn btn-surface btn-sm"
         aria-label="Search commands (Command K)"
       >
         <Search className="h-3.5 w-3.5" aria-hidden="true" />

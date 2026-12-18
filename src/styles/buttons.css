@@ -49,12 +49,6 @@
     border-color: var(--border-glass-subtle);
     color: var(--text-secondary);
   }
-
-  .btn-hud-inline {
-    background-color: transparent;
-    border-color: transparent;
-    color: var(--text-primary);
-  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -74,10 +68,5 @@
     background-color: var(--surface-glass-1);
     border-color: var(--border-glass-default);
     color: var(--text-primary);
-  }
-
-  .btn-hud-inline:hover {
-    background-color: rgba(233, 241, 252, 0.1);
-    color: var(--ice-pure);
   }
 }

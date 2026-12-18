@@ -154,29 +154,6 @@ section[id] {
   font-weight: 600;
 }
 
-.hud-corner-chip {
-  background: rgba(6, 10, 20, 0.92);
-  border: 1px solid var(--border-glass-default);
-  box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  transition:
-    border-color 180ms var(--ease-out-quart),
-    background-color 180ms var(--ease-out-quart),
-    transform 160ms var(--ease-out-quart);
-}
-
-.hud-corner-chip:active {
-  transform: scale(0.98);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .hud-corner-chip:hover {
-    border-color: var(--border-glass-strong);
-    background: rgba(11, 17, 32, 0.95);
-  }
-}
-
 .hero-kicker-rule {
   display: block;
   width: 64px;

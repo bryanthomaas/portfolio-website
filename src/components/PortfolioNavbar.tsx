@@ -89,8 +89,8 @@ export function PortfolioNavbar({
         aria-label="Primary controls"
         className="mx-auto flex w-full max-w-[1440px] items-center justify-end gap-3"
       >
-        {/* Top-right tucked essential actions */}
-        <div className="hud-corner-chip pointer-events-auto flex items-center gap-1.5 rounded-full p-1.5">
+        {/* Top-right standalone action pills */}
+        <div className="pointer-events-auto flex items-center gap-2.5">
           <QuickSearchPopover
             isOpen={isSearchOpen}
             onToggle={onToggleSearch}
@@ -116,7 +116,7 @@ export function PortfolioNavbar({
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
-            className="btn btn-hud-inline btn-sm px-2.5 lg:hidden"
+            className="btn btn-surface btn-sm px-2.5 lg:hidden"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
